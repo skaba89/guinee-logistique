@@ -28,6 +28,7 @@ model Organization {
   shipments Shipment[]
   billingCounters BillingCounter[]
   commercialProfile CommercialProfile?
+  vehicles Vehicle[]
 }
 
 model Agency {
@@ -350,4 +351,37 @@ model MobilePaymentIntent {
   @@unique([organizationId, reference])
   @@unique([organizationId, paymentId])
   @@index([organizationId, createdAt])
+}
+
+enum VehicleCategory {
+  truck
+  van
+  trailer
+  other
+}
+
+enum VehicleStatus {
+  available
+  maintenance
+  inactive
+}
+
+model Vehicle {
+  id String @id @default(cuid())
+  organizationId String
+  registrationCountry String
+  registration String
+  normalizedRegistration String
+  category VehicleCategory
+  make String?
+  model String?
+  payloadKg Int?
+  status VehicleStatus @default(available)
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  @@unique([organizationId, id])
+  @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
+  @@index([organizationId, status])
 }
