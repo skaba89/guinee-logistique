@@ -45,7 +45,7 @@ BEGIN
   END IF;
 END $$;
 RESET ROLE;
-DO $
+DO $mfa_check$
 BEGIN
   IF has_table_privilege('gl_tenant', '"MfaCredential"', 'SELECT,INSERT,UPDATE,DELETE')
      OR has_table_privilege('gl_auth', '"MfaCredential"', 'SELECT,INSERT,UPDATE,DELETE') THEN
@@ -54,5 +54,5 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"MfaCredential"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
     RAISE EXCEPTION 'MFA credential RLS missing';
   END IF;
-END $;
+END $mfa_check$;
 ROLLBACK;
