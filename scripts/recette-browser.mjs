@@ -104,8 +104,9 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
   await session('ci-admin@example.invalid');
   await page('/saas', 'Bienvenue', '02-administration');
-  await expectNavigation(['/saas','/saas/logistics','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
+  await expectNavigation(['/saas','/saas/logistics','/saas/fleet','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
   assert.equal(await evaluate('document.querySelector("#overview-title")?.textContent'), 'Control Tower');
+  await page('/saas/fleet', 'Gestion de flotte', '11-flotte');
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -116,10 +117,12 @@ try {
   await page('/saas/portal', 'Mes expéditions', '09-portail-client');
   await expectNavigation(['/saas','/saas/portal','/saas/activity']);
   assert.equal(await evaluate('document.body.innerText.includes("Mamou")'), false, 'Hidden shipment visible');
+  await page('/saas/fleet', 'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await page('/saas/missions', 'Mes missions', '10-missions-mobile');
   await expectNavigation(['/saas','/saas/missions','/saas/activity']);
+  await page('/saas/fleet', 'Accès refusé');
 } finally {
   socket?.close();
   chrome.kill();
