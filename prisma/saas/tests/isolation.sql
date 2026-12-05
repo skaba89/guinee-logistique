@@ -44,4 +44,15 @@ BEGIN
     RAISE EXCEPTION 'Second tenant isolation failed';
   END IF;
 END $$;
+RESET ROLE;
+DO $mfa_check$
+BEGIN
+  IF has_table_privilege('gl_tenant', '"MfaCredential"', 'SELECT,INSERT,UPDATE,DELETE')
+     OR has_table_privilege('gl_auth', '"MfaCredential"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+    RAISE EXCEPTION 'Dormant MFA credentials exposed to runtime';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"MfaCredential"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+    RAISE EXCEPTION 'MFA credential RLS missing';
+  END IF;
+END $mfa_check$;
 ROLLBACK;

@@ -46,6 +46,15 @@ model Account {
   createdAt   DateTime     @default(now())
   passwordHash String?
   memberships Membership[]
+  mfaCredential MfaCredential?
+}
+
+model MfaCredential {
+  accountId String @id
+  encryptedSecret String
+  lastAcceptedCounter BigInt?
+  createdAt DateTime @default(now())
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
 
 model Membership {
