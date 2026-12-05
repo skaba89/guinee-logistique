@@ -230,3 +230,11 @@ export async function operationalFeed(identity:Identity){
     return events.map(e=>({id:e.id,reference:e.shipment.trackingNumber,message:labels[e.status],date:e.createdAt,kind:'shipment'}));
   },portal);
 }
+
+export function listVehicles(identity: Identity) {
+  return tenant(identity, false, tx => tx.vehicle.findMany({
+    where: {organizationId: identity.organizationId},
+    orderBy: [{createdAt:'desc'}, {id:'asc'}],
+    take: 100,
+  }));
+}
