@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { enrollmentUri } from '../../../src/lib/saas-mfa-enrollment';
 import { encryptMfaSecret, decryptMfaSecret } from '../../../src/lib/saas-mfa-encryption';
 import { encodeTotpSecret, newTotpSecret, matchTotpCounter } from '../../../src/lib/saas-totp';
 import { PrismaClient } from '../../../generated/saas';
@@ -130,4 +131,20 @@ test('MFA envelope authenticates ciphertext and binds it to its account', () => 
   expect(() => encryptMfaSecret(secret, Buffer.alloc(16), 'account-a')).toThrow();
   expect(() => encryptMfaSecret(Buffer.alloc(19), key, 'account-a')).toThrow();
   expect(() => encryptMfaSecret(secret, key, '')).toThrow();
+});
+
+test('MFA enrollment URI encodes account and issuer without query injection', () => {
+  const secret = Buffer.from('12345678901234567890');
+  const uri = new URL(enrollmentUri(secret, 'user+test@example.invalid'));
+  expect(uri.protocol).toBe('otpauth:');
+  expect(uri.hostname).toBe('totp');
+  expect(decodeURIComponent(uri.pathname)).toBe('/LogistiQ 360 Africa:user+test@example.invalid');
+  expect(uri.searchParams.get('secret')).toBe('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+  expect(uri.searchParams.get('issuer')).toBe('LogistiQ 360 Africa');
+  expect(uri.searchParams.get('algorithm')).toBe('SHA1');
+  expect(uri.searchParams.get('digits')).toBe('6');
+  expect(uri.searchParams.get('period')).toBe('30');
+  expect(() => enrollmentUri(secret, 'bad:label')).toThrow();
+  expect(() => enrollmentUri(secret, '')).toThrow();
+  expect(() => enrollmentUri(Buffer.alloc(1), 'user@example.invalid')).toThrow();
 });
