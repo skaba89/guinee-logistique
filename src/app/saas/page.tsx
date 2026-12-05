@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { pageSession } from '@/lib/saas-page';
 import { hasRole } from '@/lib/saas-auth';
-import { canReadLogistics, canManageFinance, listShipments, listMissions } from '@/lib/saas-logistics';
+import { canReadLogistics, canManageFinance, operationalOverview } from '@/lib/saas-logistics';
 import LogoutButton from '@/components/saas/logout-button';
 import Unavailable from '@/components/saas/unavailable';
 
@@ -11,11 +11,10 @@ export default async function SaaSHome() {
   if (session.status === 'anonymous') redirect('/saas/login');
   if (session.status === 'unavailable') return <Unavailable />;
   const { identity } = session;
-  let overview: { shipments: number; inTransit: number; delivered: number; assigned: number } | null = null;
+  let overview: Awaited<ReturnType<typeof operationalOverview>> | null = null;
   if (canReadLogistics(identity)) {
     try {
-      const [shipments, missions] = await Promise.all([listShipments(identity), listMissions(identity)]);
-      overview = { shipments: shipments.length, inTransit: shipments.filter(s => s.status === 'in_transit').length, delivered: shipments.filter(s => s.status === 'delivered').length, assigned: missions.filter(m => m.status === 'assigned').length };
+      overview = await operationalOverview(identity);
     } catch { /* Do not substitute invented metrics when the tenant database is unavailable. */ }
   }
   return <section className="space-y-6">
@@ -24,10 +23,10 @@ export default async function SaaSHome() {
     </div>
     {canReadLogistics(identity) && <section aria-labelledby="overview-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <h2 id="overview-title" className="text-xl font-semibold">Control Tower</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Aperçu des 100 dernières expéditions et des 100 dernières missions de votre organisation. Ces compteurs ne sont pas des totaux historiques.</p>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Totaux des expéditions et missions enregistrées dans votre organisation, tous historiques confondus.</p>
       {overview ? <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          {label:'Expéditions récentes', value:overview.shipments},
+          {label:'Expéditions enregistrées', value:overview.shipments},
           {label:'En transit', value:overview.inTransit},
           {label:'Livrées', value:overview.delivered},
           {label:'Missions affectées', value:overview.assigned},
