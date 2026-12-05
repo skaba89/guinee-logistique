@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { newMfaChallenge, challengeDigest, isChallengeCurrent, MFA_CHALLENGE_TTL_MS } from '../../../src/lib/saas-mfa-challenge';
 import { newRecoveryCodes, recoveryDigest, matchesRecoveryCode } from '../../../src/lib/saas-mfa-recovery';
 import { enrollmentUri } from '../../../src/lib/saas-mfa-enrollment';
 import { encryptMfaSecret, decryptMfaSecret } from '../../../src/lib/saas-mfa-encryption';
@@ -163,4 +164,21 @@ test('recovery codes have strict format and digest comparison', () => {
   expect(matchesRecoveryCode(codes[0], 'invalid')).toBe(false);
   expect(() => newRecoveryCodes(0)).toThrow();
   expect(() => newRecoveryCodes(17)).toThrow();
+});
+
+test('MFA challenge is opaque, canonical and expires at the exact boundary', () => {
+  const now = 1700000000000;
+  const challenge = newMfaChallenge(now);
+  expect(challenge.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(challenge.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(challengeDigest(challenge.token)).toBe(challenge.digest);
+  expect(newMfaChallenge(now).digest).not.toBe(challenge.digest);
+  expect(challengeDigest('invalid')).toBeNull();
+  expect(challengeDigest('A'.repeat(42)+'B')).toBeNull();
+  expect(isChallengeCurrent(challenge.expiresAt, now)).toBe(true);
+  expect(isChallengeCurrent(challenge.expiresAt, now+MFA_CHALLENGE_TTL_MS-1)).toBe(true);
+  expect(isChallengeCurrent(challenge.expiresAt, now+MFA_CHALLENGE_TTL_MS)).toBe(false);
+  expect(isChallengeCurrent(challenge.expiresAt, now-1)).toBe(false);
+  expect(isChallengeCurrent(new Date(NaN), now)).toBe(false);
+  expect(() => newMfaChallenge(-1)).toThrow();
 });
