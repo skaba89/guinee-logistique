@@ -80,6 +80,11 @@ try {
     assert.equal((await cdp('Network.setCookie', {name: 'gl_session', value: token, url: base, path: '/', secure: true, httpOnly: true, sameSite: 'Strict'})).success, true);
   }
   await page('/saas/login', 'Connexion', '01-connexion');
+  const navigationPaths = () => evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Navigation professionnelle"] a'), a => a.getAttribute('href')).sort()`);
+  async function expectNavigation(paths) {
+    assert.deepEqual(await navigationPaths(), [...paths].sort(), 'Role-specific navigation');
+  }
+  await expectNavigation([]);
   // Exercise the real responsive login DOM without submitting credentials.
   for (const width of [390, 768, 1440]) {
     await cdp('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile: false});
@@ -99,6 +104,8 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
   await session('ci-admin@example.invalid');
   await page('/saas', 'Bienvenue', '02-administration');
+  await expectNavigation(['/saas','/saas/logistics','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
+  assert.equal(await evaluate('document.querySelector("#overview-title")?.textContent'), 'Control Tower');
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -107,10 +114,12 @@ try {
   await page('/saas/commercial', 'Paramètres commerciaux', '08-parametres');
   await session('recipe-client@example.invalid');
   await page('/saas/portal', 'Mes expéditions', '09-portail-client');
+  await expectNavigation(['/saas','/saas/portal','/saas/activity']);
   assert.equal(await evaluate('document.body.innerText.includes("Mamou")'), false, 'Hidden shipment visible');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await page('/saas/missions', 'Mes missions', '10-missions-mobile');
+  await expectNavigation(['/saas','/saas/missions','/saas/activity']);
 } finally {
   socket?.close();
   chrome.kill();
