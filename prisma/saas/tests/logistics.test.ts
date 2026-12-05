@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, login, type Identity } from '../../../src/lib/saas-auth';
 import { NextRequest } from 'next/server';
@@ -104,3 +105,12 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await admin.$disconnect();await restricted.$disconnect();
   }
 },30000);
+
+test('vehicle registry input normalizes plates and rejects unsafe or ambiguous values', () => {
+  const valid = {registrationCountry:'gn', registration:'RC 1234-AB', category:'truck', payloadKg:20000};
+  expect(vehicleInput.parse(valid)).toMatchObject({registrationCountry:'GN',registration:'RC 1234-AB',normalizedRegistration:'RC1234AB',status:'available'});
+  expect(vehicleInput.parse({...valid,registration:'rc1234ab'}).normalizedRegistration).toBe('RC1234AB');
+  for (const invalid of [{registration:'---'}, {registration:'A/B'}, {registration:'A\nB'}, {registrationCountry:'GIN'}, {payloadKg:-1}, {payloadKg:1.5}, {payloadKg:2147483648}, {category:'unknown'}, {organizationId:'other'}, {normalizedRegistration:'forged'}]) {
+    expect(vehicleInput.safeParse({...valid,...invalid}).success).toBe(false);
+  }
+});
