@@ -13,7 +13,7 @@ export default async function SaaSLayout({ children }: { children: React.ReactNo
   const identity = session.status === 'authenticated' ? session.identity : null;
   const links = identity ? [
     { href: '/saas', label: 'Accueil' },
-    ...(canReadLogistics(identity) ? [{ href: '/saas/logistics', label: 'Expéditions' }] : []),
+    ...(canReadLogistics(identity) ? [{ href: '/saas/logistics', label: 'Expéditions' }, { href: '/saas/fleet', label: 'Flotte' }] : []),
     ...(identity.role === 'client' ? [{ href: '/saas/portal', label: 'Mes expéditions' }] : []),
     ...(identity.role === 'ramasseur' ? [{ href: '/saas/missions', label: 'Mes missions' }] : []),
     { href: '/saas/activity', label: 'Activité' },
