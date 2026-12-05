@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { encryptMfaSecret, decryptMfaSecret } from '../../../src/lib/saas-mfa-encryption';
 import { encodeTotpSecret, newTotpSecret, matchTotpCounter } from '../../../src/lib/saas-totp';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, verifyPassword, login, sessionIdentity, logout, hasRole, organizationMembers } from '../../../src/lib/saas-auth';
@@ -110,4 +111,23 @@ test('TOTP core: RFC vectors, bounded clock skew and replay counter', () => {
   expect(matchTotpCounter(secret,'12345',59000,null)).toBeNull();
   expect(matchTotpCounter(secret,'287082',-1,null)).toBeNull();
   expect(matchTotpCounter(Buffer.alloc(1),'287082',59000,null)).toBeNull();
+});
+
+test('MFA envelope authenticates ciphertext and binds it to its account', () => {
+  const key = Buffer.alloc(32, 7);
+  const secret = Buffer.alloc(20, 42);
+  const envelope = encryptMfaSecret(secret, key, 'account-a');
+  expect(decryptMfaSecret(envelope, key, 'account-a')).toEqual(secret);
+  expect(encryptMfaSecret(secret, key, 'account-a')).not.toBe(envelope);
+  expect(() => decryptMfaSecret(envelope, key, 'account-b')).toThrow();
+  expect(() => decryptMfaSecret(envelope, Buffer.alloc(32, 8), 'account-a')).toThrow();
+  for (const index of [1, 2, 3]) {
+    const parts = envelope.split('.');
+    parts[index] = (parts[index][0] === '0' ? '1' : '0') + parts[index].slice(1);
+    expect(() => decryptMfaSecret(parts.join('.'), key, 'account-a')).toThrow();
+  }
+  expect(() => decryptMfaSecret(envelope + '0', key, 'account-a')).toThrow();
+  expect(() => encryptMfaSecret(secret, Buffer.alloc(16), 'account-a')).toThrow();
+  expect(() => encryptMfaSecret(Buffer.alloc(19), key, 'account-a')).toThrow();
+  expect(() => encryptMfaSecret(secret, key, '')).toThrow();
 });
