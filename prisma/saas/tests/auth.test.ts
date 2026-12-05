@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { encodeTotpSecret, newTotpSecret, matchTotpCounter } from '../../../src/lib/saas-totp';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, verifyPassword, login, sessionIdentity, logout, hasRole, organizationMembers } from '../../../src/lib/saas-auth';
 import { NextRequest } from 'next/server';
@@ -93,3 +94,20 @@ test('HTTP auth: origin check, cookie flags, identity and logout', async () => {
     await admin.$disconnect();
   }
 }, 30000);
+
+test('TOTP core: RFC vectors, bounded clock skew and replay counter', () => {
+  const secret = Buffer.from('12345678901234567890', 'ascii');
+  expect(encodeTotpSecret(secret)).toBe('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+  expect(newTotpSecret().length).toBe(20);
+  for (const [seconds, code] of [[59,'287082'],[1111111109,'081804'],[1111111111,'050471'],[1234567890,'005924'],[2000000000,'279037'],[20000000000,'353130']] as const) {
+    const counter = Math.floor(seconds / 30);
+    expect(matchTotpCounter(secret, code, seconds * 1000, null)).toBe(counter);
+    expect(matchTotpCounter(secret, code, seconds * 1000, counter)).toBeNull();
+  }
+  expect(matchTotpCounter(secret,'287082',60000,null)).toBe(1);
+  expect(matchTotpCounter(secret,'287082',0,null)).toBe(1);
+  expect(matchTotpCounter(secret,'287082',90000,null)).toBeNull();
+  expect(matchTotpCounter(secret,'12345',59000,null)).toBeNull();
+  expect(matchTotpCounter(secret,'287082',-1,null)).toBeNull();
+  expect(matchTotpCounter(Buffer.alloc(1),'287082',59000,null)).toBeNull();
+});
