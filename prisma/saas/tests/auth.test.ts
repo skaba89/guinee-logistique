@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { newRecoveryCodes, recoveryDigest, matchesRecoveryCode } from '../../../src/lib/saas-mfa-recovery';
 import { enrollmentUri } from '../../../src/lib/saas-mfa-enrollment';
 import { encryptMfaSecret, decryptMfaSecret } from '../../../src/lib/saas-mfa-encryption';
 import { encodeTotpSecret, newTotpSecret, matchTotpCounter } from '../../../src/lib/saas-totp';
@@ -147,4 +148,19 @@ test('MFA enrollment URI encodes account and issuer without query injection', ()
   expect(() => enrollmentUri(secret, 'bad:label')).toThrow();
   expect(() => enrollmentUri(secret, '')).toThrow();
   expect(() => enrollmentUri(Buffer.alloc(1), 'user@example.invalid')).toThrow();
+});
+
+test('recovery codes have strict format and digest comparison', () => {
+  const codes = newRecoveryCodes();
+  expect(codes.length).toBe(8);
+  expect(new Set(codes).size).toBe(8);
+  const digest = recoveryDigest(codes[0]);
+  expect(digest).toMatch(/^[a-f0-9]{64}$/);
+  if (!digest) throw new Error('Missing digest');
+  expect(matchesRecoveryCode(codes[0].toLowerCase(), digest)).toBe(true);
+  expect(matchesRecoveryCode(codes[1], digest)).toBe(false);
+  expect(matchesRecoveryCode('invalid', digest)).toBe(false);
+  expect(matchesRecoveryCode(codes[0], 'invalid')).toBe(false);
+  expect(() => newRecoveryCodes(0)).toThrow();
+  expect(() => newRecoveryCodes(17)).toThrow();
 });
