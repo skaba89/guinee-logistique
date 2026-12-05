@@ -80,6 +80,23 @@ try {
     assert.equal((await cdp('Network.setCookie', {name: 'gl_session', value: token, url: base, path: '/', secure: true, httpOnly: true, sameSite: 'Strict'})).success, true);
   }
   await page('/saas/login', 'Connexion', '01-connexion');
+  // Exercise the real responsive login DOM without submitting credentials.
+  for (const width of [390, 768, 1440]) {
+    await cdp('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile: false});
+    await page('/saas/login', 'Connexion', '01-connexion-' + width);
+    const layout = await evaluate(`(() => {
+      const form = document.querySelector('form[action="/api/saas/auth/login"]');
+      const fields = ['organizationId', 'email', 'password'].map(name => form?.querySelector('[name="' + name + '"]'));
+      return {
+        noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        fieldsVisible: fields.every(el => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right <= window.innerWidth + 1),
+        passwordMasked: fields[2]?.type === 'password',
+        submitPresent: !!form?.querySelector('button[type="submit"]')
+      };
+    })()`);
+    assert.deepEqual(layout, {noOverflow:true, fieldsVisible:true, passwordMasked:true, submitPresent:true}, 'Login layout at ' + width + 'px');
+  }
+  await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
   await session('ci-admin@example.invalid');
   await page('/saas', 'Bienvenue', '02-administration');
   await page('/saas/members', 'Membres', '03-membres');
