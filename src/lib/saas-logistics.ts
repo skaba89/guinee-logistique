@@ -59,6 +59,23 @@ export async function financeTransaction<T>(identity:Identity,action:(tx:Prisma.
   });
 }
 
+// Global counters use one tenant-scoped SQL statement, without the list endpoints' 100-row cap.
+export function operationalOverview(identity: Identity) {
+  return tenant(identity, false, async tx => {
+    const rows = await tx.$queryRaw<Array<{shipments: bigint; inTransit: bigint; delivered: bigint; assigned: bigint}>>`
+      SELECT
+        count(*) AS shipments,
+        count(*) FILTER (WHERE status = 'in_transit') AS "inTransit",
+        count(*) FILTER (WHERE status = 'delivered') AS delivered,
+        (SELECT count(*) FROM "Mission" WHERE "organizationId" = ${identity.organizationId} AND status = 'assigned') AS assigned
+      FROM "Shipment" WHERE "organizationId" = ${identity.organizationId}
+    `;
+    const row = rows[0];
+    if (!row) throw new LogisticsError(503, 'Indicateurs indisponibles');
+    return {shipments: row.shipments.toString(), inTransit: row.inTransit.toString(), delivered: row.delivered.toString(), assigned: row.assigned.toString()};
+  });
+}
+
 export function listCustomers(identity: Identity) {
   return tenant(identity, false, tx => tx.customer.findMany({ where: { organizationId: identity.organizationId }, orderBy: [{createdAt:'desc'}, {id:'asc'}], take: 100 }));
 }
