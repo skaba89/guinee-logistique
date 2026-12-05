@@ -55,4 +55,29 @@ BEGIN
     RAISE EXCEPTION 'MFA credential RLS missing';
   END IF;
 END $mfa_check$;
+DO $vehicle_check$
+BEGIN
+  IF has_table_privilege('gl_tenant', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE')
+     OR has_table_privilege('gl_auth', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+    RAISE EXCEPTION 'Dormant vehicle registry exposed to runtime';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"Vehicle"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+    RAISE EXCEPTION 'Vehicle RLS missing';
+  END IF;
+  INSERT INTO "Vehicle" ("id","organizationId","registrationCountry","registration","normalizedRegistration","category","updatedAt")
+  VALUES ('vehicle-a','a','GN','RC 1234-AB','RC1234AB','truck',CURRENT_TIMESTAMP),
+         ('vehicle-b','b','GN','RC1234AB','RC1234AB','truck',CURRENT_TIMESTAMP);
+  BEGIN
+    INSERT INTO "Vehicle" ("id","organizationId","registrationCountry","registration","normalizedRegistration","category","updatedAt")
+    VALUES ('vehicle-duplicate','a','GN','RC1234AB','RC1234AB','truck',CURRENT_TIMESTAMP);
+    RAISE EXCEPTION 'Duplicate normalized plate accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO "Vehicle" ("id","organizationId","registrationCountry","registration","normalizedRegistration","category","updatedAt")
+    VALUES ('vehicle-invalid','a','GN','RC1234AB','FORGED','truck',CURRENT_TIMESTAMP);
+    RAISE EXCEPTION 'Forged normalized plate accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $vehicle_check$;
 ROLLBACK;
