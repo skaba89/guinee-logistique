@@ -57,9 +57,10 @@ BEGIN
 END $mfa_check$;
 DO $vehicle_check$
 BEGIN
-  IF has_table_privilege('gl_tenant', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE')
+  IF NOT has_table_privilege('gl_tenant', '"Vehicle"', 'SELECT')
+     OR has_table_privilege('gl_tenant', '"Vehicle"', 'INSERT,UPDATE,DELETE')
      OR has_table_privilege('gl_auth', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE') THEN
-    RAISE EXCEPTION 'Dormant vehicle registry exposed to runtime';
+    RAISE EXCEPTION 'Unexpected vehicle privileges';
   END IF;
   IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"Vehicle"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
     RAISE EXCEPTION 'Vehicle RLS missing';
@@ -80,4 +81,26 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 END $vehicle_check$;
+SET LOCAL ROLE gl_tenant;
+SELECT set_config('gl.organization_id','',true);
+DO $vehicle_no_context$
+BEGIN
+ IF (SELECT count(*) FROM "Vehicle") <> 0 THEN RAISE EXCEPTION 'Vehicle context missing'; END IF;
+END $vehicle_no_context$;
+SELECT set_config('gl.organization_id','a',true);
+DO $vehicle_tenant$
+BEGIN
+ IF (SELECT count(*) FROM "Vehicle") <> 1 OR NOT EXISTS (SELECT FROM "Vehicle" WHERE id='vehicle-a') THEN RAISE EXCEPTION 'Vehicle tenant isolation failed'; END IF;
+END $vehicle_tenant$;
+SELECT set_config('gl.portal_account_id','u',true);
+DO $vehicle_portal$
+BEGIN
+ IF (SELECT count(*) FROM "Vehicle") <> 0 THEN RAISE EXCEPTION 'Vehicle portal leak'; END IF;
+END $vehicle_portal$;
+SELECT set_config('gl.portal_account_id','',true);
+SELECT set_config('gl.collector_id','u',true);
+DO $vehicle_collector$
+BEGIN
+ IF (SELECT count(*) FROM "Vehicle") <> 0 THEN RAISE EXCEPTION 'Vehicle collector leak'; END IF;
+END $vehicle_collector$;
 ROLLBACK;
