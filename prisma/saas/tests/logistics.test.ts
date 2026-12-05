@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { POST as customerPost, GET as customerGet } from '../../../src/app/api/saas/customers/route';
 import { POST as shipmentPost } from '../../../src/app/api/saas/shipments/route';
 import { GET as shipmentGet, PATCH as shipmentPatch } from '../../../src/app/api/saas/shipments/[id]/route';
-import { listCustomers, createCustomer } from '../../../src/lib/saas-logistics';
+import { listCustomers, createCustomer, operationalOverview } from '../../../src/lib/saas-logistics';
 
 test('logistics API and database RLS: role, tenant, workflow and version conflicts', async () => {
   const admin=new PrismaClient({datasourceUrl:process.env.SAAS_DATABASE_URL!});
@@ -81,10 +81,18 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
       return tx.shipmentEvent.deleteMany({});
     })).rejects.toThrow();
     const identity:Identity={accountId:users[0],organizationId:'log-a',role:'admin',displayName:'Admin'};
+    // Seed above the former 100-row UI limit; the second tenant must not leak.
+    await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
+    await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
+    expect(await operationalOverview(identity)).toEqual({shipments:'102',inTransit:'101',delivered:'1',assigned:'0'});
+    expect(await operationalOverview({...identity,accountId:users[1],role:'viewer'})).toEqual({shipments:'102',inTransit:'101',delivered:'1',assigned:'0'});
+    expect(await operationalOverview({...identity,accountId:users[2],organizationId:'log-b'})).toEqual({shipments:'1',inTransit:'0',delivered:'1',assigned:'0'});
+    await expect(operationalOverview({...identity,accountId:users[3],role:'client'})).rejects.toThrow('Accès refusé');
     await admin.membership.update({where:{organizationId_accountId:{organizationId:'log-a',accountId:users[0]}},data:{role:'viewer'}});
     await expect(createCustomer(identity,{name:'Denied'})).rejects.toThrow('Accès refusé');
     await admin.membership.update({where:{organizationId_accountId:{organizationId:'log-a',accountId:users[0]}},data:{active:false}});
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
+    await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipment.deleteMany({where:{organizationId:{in:orgs}}});
