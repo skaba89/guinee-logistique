@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
+import { fuelInput } from './saas-fuel-input';
 import { gpsPositionView } from './saas-gps-view';
 import { assignmentInput } from './saas-assignment-input';
 import { newGpsDeviceToken } from './saas-gps-device-token';
@@ -443,5 +444,32 @@ export function latestVehiclePosition(identity:Identity,vehicleId:string){
   if(!vehicle)throw new LogisticsError(404,'Véhicule introuvable');
   const observation=await tx.gpsObservation.findFirst({where:{organizationId:identity.organizationId,vehicleId},orderBy:[{observedAt:'desc'},{id:'desc'}],select:{latitude:true,longitude:true,observedAt:true,speedKmh:true,accuracyMeters:true}});
   return {vehicle,...gpsPositionView(observation,new Date())};
+ });
+}
+
+async function fuelManager<T>(identity:Identity,write:boolean,action:(tx:Prisma.TransactionClient)=>Promise<T>){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ return tenant(identity,write,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  await tx.$queryRaw`SELECT set_config('gl.fuel_actor', ${identity.accountId}, true)`;
+  return action(tx);
+ });
+}
+export function listFuelEntries(identity:Identity){
+ return fuelManager(identity,false,tx=>tx.fuelEntry.findMany({where:{organizationId:identity.organizationId},include:{vehicle:{select:{registration:true}}},orderBy:[{recordedAt:'desc'},{id:'desc'}],take:100}));
+}
+export function createFuelEntry(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=fuelInput.parse(input),recordedAt=new Date(data.recordedAt);
+ if(!Number.isFinite(recordedAt.getTime())||recordedAt.getTime()>Date.now()+300000)throw new LogisticsError(400,'Horodatage invalide');
+ return fuelManager(identity,true,async tx=>{
+  const vehicle=await tx.vehicle.findFirst({where:{organizationId:identity.organizationId,id:data.vehicleId},select:{id:true}});
+  if(!vehicle)throw new LogisticsError(404,'Véhicule introuvable');
+  const id=randomUUID();
+  const inserted=await tx.fuelEntry.createMany({data:[{...data,recordedAt,id,organizationId:identity.organizationId}],skipDuplicates:true});
+  const entry=await tx.fuelEntry.findUniqueOrThrow({where:{organizationId_vehicleId_eventId:{organizationId:identity.organizationId,vehicleId:data.vehicleId,eventId:data.eventId}}});
+  if(entry.volumeMl!==data.volumeMl||entry.amountMinor!==data.amountMinor||entry.currency!==data.currency||entry.odometerKm!==data.odometerKm||entry.recordedAt.getTime()!==recordedAt.getTime())throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
+  return {entry,created:inserted.count===1};
  });
 }
