@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { assignmentInput,assignmentOverlaps } from '../../../src/lib/saas-assignment-input';
 import { gpsDeviceDigest,newGpsDeviceToken,matchesGpsDeviceToken } from '../../../src/lib/saas-gps-device-token';
 import { parseGpsObservation } from '../../../src/lib/saas-gps-input';
 import { parseMfaKey } from '../../../src/lib/saas-mfa-key';
@@ -215,4 +216,16 @@ test('GPS device credentials are canonical, opaque and domain-separated',()=>{
   expect(matchesGpsDeviceToken(first.token,'invalid')).toBe(false);
   expect(gpsDeviceDigest('A'.repeat(42)+'B')).toBeNull();
   expect(gpsDeviceDigest('invalid')).toBeNull();
+});
+
+test('assignment contract rejects invalid intervals and tenant injection',()=>{
+ const valid={vehicleId:'vehicle-1',driverId:'driver-1',startsAt:'2026-12-06T08:00:00Z',endsAt:'2026-12-06T10:00:00Z'};
+ expect(assignmentInput.safeParse(valid).success).toBe(true);
+ for(const invalid of [{endsAt:valid.startsAt},{endsAt:'2026-12-05T10:00:00Z'},{endsAt:'2027-02-01T10:00:00Z'},{organizationId:'foreign'},{actorId:'forged'},{driverId:'../driver'},{startsAt:'invalid'}]){
+  expect(assignmentInput.safeParse({...valid,...invalid}).success).toBe(false);
+ }
+ const a={startsAt:new Date(valid.startsAt),endsAt:new Date(valid.endsAt)};
+ expect(assignmentOverlaps(a,{startsAt:new Date('2026-12-06T09:00:00Z'),endsAt:new Date('2026-12-06T11:00:00Z')})).toBe(true);
+ expect(assignmentOverlaps(a,{startsAt:new Date('2026-12-06T10:00:00Z'),endsAt:new Date('2026-12-06T11:00:00Z')})).toBe(false);
+ expect(()=>assignmentOverlaps(a,{startsAt:new Date(NaN),endsAt:new Date()})).toThrow();
 });
