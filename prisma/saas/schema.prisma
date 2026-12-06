@@ -387,6 +387,7 @@ model Vehicle {
   observations GpsObservation[]
   gpsDevices GpsDevice[]
   fuelEntries FuelEntry[]
+  maintenanceRequests MaintenanceRequest[]
   assignments FleetAssignment[]
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
@@ -497,4 +498,21 @@ model FuelEntry {
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@unique([organizationId, vehicleId, eventId])
   @@index([organizationId, vehicleId, recordedAt])
+}
+
+model MaintenanceRequest {
+  id String @id @default(cuid())
+  organizationId String
+  vehicleId String
+  eventId String
+  category String
+  summary String
+  scheduledAt DateTime
+  dueOdometerKm Int?
+  status String @default("planned")
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
+  @@unique([organizationId, vehicleId, eventId])
+  @@index([organizationId, status, scheduledAt])
 }
