@@ -239,7 +239,7 @@ END $assignment_check$;
 RESET ROLE;
 DO $fuel_check$
 BEGIN
- IF has_table_privilege('gl_tenant','"FuelEntry"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"FuelEntry"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant fuel entries exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"FuelEntry"','SELECT') OR NOT has_table_privilege('gl_tenant','"FuelEntry"','INSERT') OR has_table_privilege('gl_tenant','"FuelEntry"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"FuelEntry"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant fuel entries exposed'; END IF;
  IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"FuelEntry"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Fuel RLS missing'; END IF;
  INSERT INTO "FuelEntry" ("id","organizationId","vehicleId","eventId","volumeMl","amountMinor","currency","odometerKm","recordedAt") VALUES ('fuel-a','a','vehicle-a','fuel-001',50000,600000,'GNF',125000,CURRENT_TIMESTAMP);
  BEGIN
