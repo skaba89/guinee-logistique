@@ -383,6 +383,7 @@ model Vehicle {
   updatedAt DateTime @updatedAt
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   events VehicleEvent[]
+  observations GpsObservation[]
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
   @@index([organizationId, status])
@@ -412,4 +413,21 @@ model VehicleEvent {
   createdAt DateTime @default(now())
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@index([organizationId, vehicleId])
+}
+
+model GpsObservation {
+  id String @id @default(cuid())
+  organizationId String
+  vehicleId String
+  eventId String
+  latitude Float
+  longitude Float
+  observedAt DateTime
+  receivedAt DateTime @default(now())
+  accuracyMeters Float?
+  speedKmh Float?
+  heading Float?
+  vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
+  @@unique([organizationId, vehicleId, eventId])
+  @@index([organizationId, vehicleId, observedAt])
 }
