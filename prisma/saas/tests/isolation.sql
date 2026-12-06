@@ -130,4 +130,39 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $challenge_check$;
+RESET ROLE;
+DO $gps_check$
+BEGIN
+ IF has_table_privilege('gl_tenant', '"GpsObservation"', 'SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('gl_auth', '"GpsObservation"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+ RAISE EXCEPTION 'Dormant GPS observations exposed';
+ END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"GpsObservation"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+ RAISE EXCEPTION 'GPS RLS missing';
+ END IF;
+ INSERT INTO "GpsObservation" ("id","organizationId","vehicleId","eventId","latitude","longitude","observedAt")
+ VALUES ('gps-a','a','vehicle-a','fixture-1',9.64,-13.58,CURRENT_TIMESTAMP);
+ BEGIN
+ INSERT INTO "GpsObservation" ("id","organizationId","vehicleId","eventId","latitude","longitude","observedAt")
+ VALUES ('gps-duplicate','a','vehicle-a','fixture-1',9.64,-13.58,CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Duplicate GPS event accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "GpsObservation" ("id","organizationId","vehicleId","eventId","latitude","longitude","observedAt")
+ VALUES ('gps-cross','b','vehicle-a','fixture-2',9.64,-13.58,CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Cross-tenant GPS vehicle accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "GpsObservation" SET latitude=91 WHERE id='gps-a';
+ RAISE EXCEPTION 'Invalid latitude accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "GpsObservation" SET "observedAt"="receivedAt"+INTERVAL '6 minutes' WHERE id='gps-a';
+ RAISE EXCEPTION 'Future GPS observation accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $gps_check$;
 ROLLBACK;
