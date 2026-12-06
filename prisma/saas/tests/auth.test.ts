@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { canTransitionMaintenance,maintenanceStatuses,maintenanceDue } from '../../../src/lib/saas-maintenance-lifecycle';
 import { maintenanceInput,parseMaintenanceRequest } from '../../../src/lib/saas-maintenance-input';
 import { fuelInput,parseFuelEntry } from '../../../src/lib/saas-fuel-input';
 import { gpsPositionView } from '../../../src/lib/saas-gps-view';
@@ -279,4 +280,21 @@ test('maintenance contract validates categories, schedule and tenant boundaries'
  }
  expect(()=>parseMaintenanceRequest({...fixture,scheduledAt:'2028-01-01T00:00:00Z'},now)).toThrow();
  expect(()=>parseMaintenanceRequest(fixture,new Date(NaN))).toThrow();
+});
+
+test('maintenance lifecycle permits explicit transitions only',()=>{
+ const allowed=new Set(['planned:in_progress','planned:cancelled','in_progress:completed','in_progress:cancelled']);
+ for(const from of maintenanceStatuses)for(const to of maintenanceStatuses){
+  expect(canTransitionMaintenance(from,to)).toBe(allowed.has(from+':'+to));
+ }
+});
+test('maintenance due evaluation does not invent missing mileage',()=>{
+ const now=new Date('2026-12-06T14:00:00Z'),future=new Date('2026-12-07T08:00:00Z');
+ expect(maintenanceDue(now,null,null,now)).toBe('due');
+ expect(maintenanceDue(future,null,null,now)).toBe('upcoming');
+ expect(maintenanceDue(future,130000,130000,now)).toBe('due');
+ expect(maintenanceDue(future,130000,129999,now)).toBe('upcoming');
+ expect(maintenanceDue(future,130000,null,now)).toBe('unknown');
+ expect(maintenanceDue(future,130000,-1,now)).toBe('unknown');
+ expect(maintenanceDue(new Date(NaN),null,null,now)).toBe('unknown');
 });
