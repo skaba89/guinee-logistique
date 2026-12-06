@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
-import { POST as devicePost } from '../../../src/app/api/saas/vehicles/[id]/devices/route';
+import { POST as deviceRevoke } from '../../../src/app/api/saas/vehicles/[id]/devices/[deviceId]/revoke/route';
+import { GET as deviceGet, POST as devicePost } from '../../../src/app/api/saas/vehicles/[id]/devices/route';
 import { gpsDeviceDigest } from '../../../src/lib/saas-gps-device-token';
 import { GET as driverGet, POST as driverPost } from '../../../src/app/api/saas/drivers/route';
 import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
@@ -141,6 +142,26 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(storedDevice.vehicleId).toBe(vehicle.id);
     expect(storedDevice.expiresAt.getTime()-storedDevice.createdAt.getTime()).toBe(30*24*60*60*1000);
     await expect((async()=>{await restricted.gpsDevice.findMany();})()).rejects.toThrow();
+    const deviceList=await deviceGet(req(devicePath,'GET',tokens[0]),vehicleContext);
+    expect(deviceList.status).toBe(200);
+    const listed=(await deviceList.json()).data;
+    expect(listed.length).toBe(1);
+    expect(listed[0].tokenHash).toBeUndefined();
+    expect(listed[0].token).toBeUndefined();
+    expect((await deviceGet(req(devicePath,'GET',tokens[1]),vehicleContext)).status).toBe(403);
+    expect((await deviceGet(req(devicePath,'GET',tokens[2]),vehicleContext)).status).toBe(404);
+    const revokePath=devicePath+'/'+credential.id+'/revoke';
+    const revokeContext={params:Promise.resolve({id:vehicle.id,deviceId:credential.id})};
+    expect((await deviceRevoke(req(revokePath,'POST',tokens[2],{}),revokeContext)).status).toBe(404);
+    expect((await deviceRevoke(req(revokePath,'POST',tokens[1],{}),revokeContext)).status).toBe(403);
+    expect((await deviceRevoke(req(revokePath,'POST',tokens[0],{revokedAt:null}),revokeContext)).status).toBe(400);
+    expect((await deviceRevoke(req(revokePath,'POST',tokens[0],{}),revokeContext)).status).toBe(200);
+    const revoked=await admin.gpsDevice.findUniqueOrThrow({where:{id:credential.id}});
+    expect(revoked.revokedAt).not.toBeNull();
+    expect((await deviceRevoke(req(revokePath,'POST',tokens[0],{}),revokeContext)).status).toBe(200);
+    const repeated=await admin.gpsDevice.findUniqueOrThrow({where:{id:credential.id}});
+    expect(repeated.revokedAt?.getTime()).toEqual(revoked.revokedAt?.getTime());
+
     const driverPath='/api/saas/drivers', driverFixture={employeeCode:'drv-001',displayName:'Conducteur fictif'};
     expect((await driverPost(req(driverPath,'POST',tokens[1],driverFixture))).status).toBe(403);
     expect((await driverPost(req(driverPath,'POST',tokens[0],{...driverFixture,organizationId:'log-b'}))).status).toBe(400);
