@@ -19,7 +19,7 @@ export default async function Fleet({ searchParams }: { searchParams: Promise<{ 
   try { vehicles = await listVehicles(session.identity, {q, status}); } catch { return <Unavailable />; }
   return <section className="space-y-5">
     <Link href="/saas" prefetch={false} className="text-teal-700 underline dark:text-teal-300">Retour à mon espace</Link>
-    <h1 className="text-2xl font-bold">Gestion de flotte</h1>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">Gestion de flotte</h1><Link href="/saas/drivers" prefetch={false} className="rounded-lg border px-4 py-2">Gérer les chauffeurs</Link></div>
     <p className="text-sm text-slate-600 dark:text-slate-300">Les 100 premiers résultats correspondant aux filtres de votre organisation. </p>
     {canManage && <VehicleCreateForm />}
     <form method="get" action="/saas/fleet" className="flex flex-wrap items-end gap-3 rounded-xl border p-4">
