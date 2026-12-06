@@ -106,7 +106,16 @@ try {
   await page('/saas', 'Bienvenue', '02-administration');
   await expectNavigation(['/saas','/saas/logistics','/saas/fleet','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
   assert.equal(await evaluate('document.querySelector("#overview-title")?.textContent'), 'Control Tower');
+  assert.equal(await evaluate('document.querySelector("#geography-title")?.textContent'), 'Carte opérationnelle');
+  assert.equal(await evaluate('!!document.querySelector("iframe[src*=openstreetmap]")'), false, 'External map must not load before opt-in');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).some(b => b.textContent === "Afficher la carte interactive")'), true);
+  assert.equal(await evaluate('!!document.querySelector("a[href*=openstreetmap][rel*=noopener]")'), true);
+
   await page('/saas/fleet', 'Gestion de flotte', '11-flotte');
+  assert.equal(await evaluate('!!document.querySelector("input[name=registration]")'), true, 'Admin vehicle form missing');
+  assert.equal(await evaluate('!!document.querySelector("select[name=category]")'), true);
+  assert.equal(await evaluate('!!document.querySelector("form[method=get] input[name=q]")'), true);
+
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
