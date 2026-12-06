@@ -204,4 +204,32 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $device_check$;
+RESET ROLE;
+DO $assignment_check$
+BEGIN
+ IF has_table_privilege('gl_tenant', '"FleetAssignment"', 'SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('gl_auth', '"FleetAssignment"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+ RAISE EXCEPTION 'Dormant fleet assignment exposed';
+ END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"FleetAssignment"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Assignment RLS missing'; END IF;
+ INSERT INTO "Driver" ("id","organizationId","employeeCode","displayName") VALUES ('assignment-driver-a','a','ASSIGN-A','Fixture A'),('assignment-driver-b','a','ASSIGN-B','Fixture B');
+ INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES ('assignment-a','a','vehicle-a','assignment-driver-a','2026-12-06 08:00','2026-12-06 10:00');
+ BEGIN
+ INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES ('assignment-overlap','a','vehicle-a','assignment-driver-b','2026-12-06 09:00','2026-12-06 11:00');
+ RAISE EXCEPTION 'Overlapping vehicle reservation accepted';
+ EXCEPTION WHEN exclusion_violation THEN NULL;
+ END;
+ INSERT INTO "Vehicle" ("id","organizationId","registrationCountry","registration","normalizedRegistration","category","updatedAt") VALUES ('assignment-vehicle-a','a','GN','ASSIGN 001','ASSIGN001','truck',CURRENT_TIMESTAMP);
+ BEGIN
+ INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES ('assignment-driver-overlap','a','assignment-vehicle-a','assignment-driver-a','2026-12-06 09:00','2026-12-06 11:00');
+ RAISE EXCEPTION 'Overlapping driver reservation accepted';
+ EXCEPTION WHEN exclusion_violation THEN NULL;
+ END;
+ INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES ('assignment-adjacent','a','vehicle-a','assignment-driver-a','2026-12-06 10:00','2026-12-06 11:00');
+ BEGIN
+ INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES ('assignment-cross','b','vehicle-a','assignment-driver-a','2026-12-06 12:00','2026-12-06 13:00');
+ RAISE EXCEPTION 'Cross-tenant reservation accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+END $assignment_check$;
 ROLLBACK;
