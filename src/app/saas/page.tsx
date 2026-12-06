@@ -5,6 +5,7 @@ import { hasRole } from '@/lib/saas-auth';
 import { canReadLogistics, canManageFinance, operationalOverview } from '@/lib/saas-logistics';
 import LogoutButton from '@/components/saas/logout-button';
 import Unavailable from '@/components/saas/unavailable';
+import ControlTowerMap from '@/components/saas/control-tower-map';
 
 export default async function SaaSHome() {
   const session = await pageSession();
@@ -36,6 +37,7 @@ export default async function SaaSHome() {
         </div>)}
       </dl> : <p role="status" className="mt-4 rounded-lg border p-3 text-sm">Indicateurs temporairement indisponibles. Les autres espaces restent accessibles selon vos droits.</p>}
     </section>}
+    {canReadLogistics(identity) && <ControlTowerMap />}
     <dl className="rounded-xl border p-5 space-y-2">
       <dt className="text-sm text-slate-500">Organisation</dt><dd>{identity.organizationId}</dd>
       <dt className="text-sm text-slate-500">Rôle</dt><dd>{identity.role}</dd>
