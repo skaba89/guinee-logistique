@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { maintenanceTransitionInput,planMaintenanceTransition } from '../../../src/lib/saas-maintenance-transition';
 import { canTransitionMaintenance,maintenanceStatuses,maintenanceDue } from '../../../src/lib/saas-maintenance-lifecycle';
 import { maintenanceInput,parseMaintenanceRequest } from '../../../src/lib/saas-maintenance-input';
 import { fuelInput,parseFuelEntry } from '../../../src/lib/saas-fuel-input';
@@ -297,4 +298,14 @@ test('maintenance due evaluation does not invent missing mileage',()=>{
  expect(maintenanceDue(future,130000,null,now)).toBe('unknown');
  expect(maintenanceDue(future,130000,-1,now)).toBe('unknown');
  expect(maintenanceDue(new Date(NaN),null,null,now)).toBe('unknown');
+});
+
+test('maintenance transition contract rejects stale versions and terminal transitions',()=>{
+ expect(planMaintenanceTransition({status:'planned',version:0},{status:'in_progress',version:0})).toEqual({status:'accepted',previousStatus:'planned',nextStatus:'in_progress',previousVersion:0,nextVersion:1});
+ expect(planMaintenanceTransition({status:'in_progress',version:1},{status:'completed',version:0})).toEqual({status:'conflict'});
+ expect(planMaintenanceTransition({status:'planned',version:0},{status:'completed',version:0})).toEqual({status:'forbidden_transition'});
+ expect(planMaintenanceTransition({status:'completed',version:2},{status:'planned',version:2})).toEqual({status:'forbidden_transition'});
+ expect(planMaintenanceTransition({status:'unknown',version:0},{status:'cancelled',version:0})).toEqual({status:'invalid_current'});
+ expect(planMaintenanceTransition({status:'planned',version:2147483647},{status:'cancelled',version:0})).toEqual({status:'invalid_current'});
+ for(const invalid of [{version:-1},{version:1.5},{version:2147483647},{status:'unknown'},{organizationId:'foreign'},{actorId:'forged'}])expect(maintenanceTransitionInput.safeParse({version:0,status:'in_progress',...invalid}).success).toBe(false);
 });
