@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as driverGet, POST as driverPost } from '../../../src/app/api/saas/drivers/route';
 import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
 import { listVehicles, fleetOverview, vehicleHistory } from '../../../src/lib/saas-logistics';
@@ -118,6 +119,16 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(()=>vehicleHistory({...identity,accountId:users[1],role:'viewer'},vehicle.id)).toThrow('Accès refusé');
     expect(await restricted.vehicleEvent.count()).toBe(0);
 
+    const driverPath='/api/saas/drivers', driverFixture={employeeCode:'drv-001',displayName:'Conducteur fictif'};
+    expect((await driverPost(req(driverPath,'POST',tokens[1],driverFixture))).status).toBe(403);
+    expect((await driverPost(req(driverPath,'POST',tokens[0],{...driverFixture,organizationId:'log-b'}))).status).toBe(400);
+    const driverResponse=await driverPost(req(driverPath,'POST',tokens[0],driverFixture));
+    expect(driverResponse.status).toBe(201);
+    expect((await driverResponse.json()).data.employeeCode).toBe('DRV-001');
+    expect((await driverPost(req(driverPath,'POST',tokens[0],driverFixture))).status).toBe(409);
+    expect((await (await driverGet(req(driverPath,'GET',tokens[1]))).json()).data.length).toBe(1);
+    expect((await (await driverGet(req(driverPath,'GET',tokens[2]))).json()).data).toEqual([]);
+    expect(await restricted.driver.count()).toBe(0);
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
@@ -131,6 +142,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.driver.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.vehicleEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.vehicle.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});

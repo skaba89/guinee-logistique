@@ -29,6 +29,7 @@ model Organization {
   billingCounters BillingCounter[]
   commercialProfile CommercialProfile?
   vehicles Vehicle[]
+  drivers Driver[]
 }
 
 model Agency {
@@ -430,4 +431,23 @@ model GpsObservation {
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@unique([organizationId, vehicleId, eventId])
   @@index([organizationId, vehicleId, observedAt])
+}
+
+enum DriverStatus {
+  available
+  unavailable
+  inactive
+}
+
+model Driver {
+  id String @id @default(cuid())
+  organizationId String
+  employeeCode String
+  displayName String
+  status DriverStatus @default(available)
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  @@unique([organizationId, id])
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, status])
 }
