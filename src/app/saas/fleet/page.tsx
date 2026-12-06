@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { pageSession } from '@/lib/saas-page';
 import { canReadLogistics, listVehicles } from '@/lib/saas-logistics';
 import Unavailable from '@/components/saas/unavailable';
+import VehicleCreateForm from '@/components/saas/vehicle-create-form';
 
 export default async function Fleet({ searchParams }: { searchParams: Promise<{ q?: string | string[]; status?: string | string[] }> }) {
   const session = await pageSession();
@@ -17,7 +18,8 @@ export default async function Fleet({ searchParams }: { searchParams: Promise<{ 
   return <section className="space-y-5">
     <Link href="/saas" prefetch={false} className="text-teal-700 underline dark:text-teal-300">Retour à mon espace</Link>
     <h1 className="text-2xl font-bold">Gestion de flotte</h1>
-    <p className="text-sm text-slate-600 dark:text-slate-300">Les 100 premiers résultats correspondant aux filtres de votre organisation. Consultation uniquement.</p>
+    <p className="text-sm text-slate-600 dark:text-slate-300">Les 100 premiers résultats correspondant aux filtres de votre organisation. </p>
+    {(session.identity.role === 'admin' || session.identity.role === 'manager') && <VehicleCreateForm />}
     <form method="get" action="/saas/fleet" className="flex flex-wrap items-end gap-3 rounded-xl border p-4">
       <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">Immatriculation, marque ou modèle
         <input name="q" maxLength={80} defaultValue={q} className="min-w-0 rounded-lg border p-2" />
