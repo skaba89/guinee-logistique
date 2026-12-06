@@ -236,4 +236,41 @@ BEGIN
  EXCEPTION WHEN foreign_key_violation THEN NULL;
  END;
 END $assignment_check$;
+RESET ROLE;
+DO $fuel_check$
+BEGIN
+ IF has_table_privilege('gl_tenant','"FuelEntry"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"FuelEntry"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant fuel entries exposed'; END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"FuelEntry"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Fuel RLS missing'; END IF;
+ INSERT INTO "FuelEntry" ("id","organizationId","vehicleId","eventId","volumeMl","amountMinor","currency","odometerKm","recordedAt") VALUES ('fuel-a','a','vehicle-a','fuel-001',50000,600000,'GNF',125000,CURRENT_TIMESTAMP);
+ BEGIN
+ INSERT INTO "FuelEntry" ("id","organizationId","vehicleId","eventId","volumeMl","amountMinor","currency","odometerKm","recordedAt") VALUES ('fuel-duplicate','a','vehicle-a','fuel-001',50000,600000,'GNF',125000,CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Duplicate fuel event accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "FuelEntry" ("id","organizationId","vehicleId","eventId","volumeMl","amountMinor","currency","odometerKm","recordedAt") VALUES ('fuel-cross','b','vehicle-a','fuel-002',50000,600000,'GNF',125000,CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Cross-tenant fuel entry accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "FuelEntry" SET "volumeMl"=0 WHERE id='fuel-a';
+ RAISE EXCEPTION 'Zero fuel volume accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "FuelEntry" SET "currency"='XXX' WHERE id='fuel-a';
+ RAISE EXCEPTION 'Invalid currency accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "FuelEntry" SET "amountMinor"=-1 WHERE id='fuel-a';
+ RAISE EXCEPTION 'Negative cost accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "FuelEntry" SET "recordedAt"="createdAt"+INTERVAL '6 minutes' WHERE id='fuel-a';
+ RAISE EXCEPTION 'Future fuel entry accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $fuel_check$;
 ROLLBACK;
