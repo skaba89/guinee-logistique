@@ -2,6 +2,7 @@ import {NextRequest} from 'next/server';
 import {json} from '@/lib/saas-auth-http';
 import {observeSaas} from '@/lib/saas-observability';
 import {ingestGpsObservation} from '@/lib/saas-gps-ingestion';
+import {boundedJson,BodyLimitError} from '@/lib/saas-bounded-json';
 import {parseGpsObservation} from '@/lib/saas-gps-input';
 
 export async function POST(request:NextRequest){
@@ -13,11 +14,9 @@ export async function POST(request:NextRequest){
   if(!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'Format invalide'},415);
   let body:unknown;
   try{
-   const raw=await request.text();
-   if(raw.length>4096)return json({error:'Requête trop volumineuse'},413);
-   body=JSON.parse(raw);
+   body=await boundedJson(request,4096);
    parseGpsObservation(body,new Date());
-  }catch{return json({error:'Données invalides'},400);}
+  }catch(error){return error instanceof BodyLimitError?json({error:'Requête trop volumineuse'},413):json({error:'Données invalides'},400);}
   try{
    const result=await ingestGpsObservation(match[1],body);
    if(result==='unauthorized')return json({error:'Non authentifié'},401);
