@@ -407,6 +407,8 @@ model VehicleEvent {
   vehicleId String
   actorId String
   action String
+  previousStatus VehicleStatus?
+  newStatus VehicleStatus?
   createdAt DateTime @default(now())
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@index([organizationId, vehicleId])
