@@ -30,3 +30,10 @@ sha256sum "$dump" > "$dump.sha256"
 printf 'tampered\n' >> "$dump"
 reject 1 "$dump"
 echo 'PASS: missing, malformed and tampered backups rejected before Docker'
+
+# A valid checksum must reach the isolated Docker boundary, not silently succeed.
+sha256sum "$dump" > "$dump.sha256"
+code=0
+bash "$root/scripts/verify-restore.sh" "$dump" > "$tmp/output" 2>&1 || code=$?
+[[ "$code" == 99 && -f "$GL_TEST_DOCKER_CALLED" ]] || { cat "$tmp/output" >&2; exit 1; }
+echo 'PASS: verified checksum reaches simulated Docker boundary'
