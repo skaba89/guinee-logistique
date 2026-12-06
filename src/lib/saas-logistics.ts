@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
+import { newGpsDeviceToken } from './saas-gps-device-token';
 
 let client: PrismaClient | undefined;
 function db() {
@@ -340,4 +341,25 @@ export function createDriver(identity:Identity,input:unknown) {
       throw error;
     }
   });
+}
+
+export const gpsDeviceProvisionInput=z.object({
+ label:z.string().trim().min(1).max(100),
+}).strict();
+
+export function provisionGpsDevice(identity:Identity,vehicleId:string,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=gpsDeviceProvisionInput.parse(input);
+ return tenant(identity,true,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  const vehicle=await tx.vehicle.findFirst({where:{id:vehicleId,organizationId:identity.organizationId}});
+  if(!vehicle)throw new LogisticsError(404,'Véhicule introuvable');
+  if(vehicle.status==='inactive')throw new LogisticsError(409,'Véhicule inactif');
+  await tx.$queryRaw`SELECT set_config('gl.gps_actor', ${identity.accountId}, true)`;
+  const {token,digest}=newGpsDeviceToken();
+  const id=randomUUID(),createdAt=new Date(),expiresAt=new Date(createdAt.getTime()+30*24*60*60*1000);
+  await tx.gpsDevice.createMany({data:[{id,organizationId:identity.organizationId,vehicleId,label:data.label,tokenHash:digest,createdAt,expiresAt}]});
+  return {id,vehicleId,label:data.label,token,expiresAt};
+ });
 }
