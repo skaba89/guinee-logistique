@@ -145,6 +145,15 @@ try {
   await page('/saas/drivers','Gestion des chauffeurs','13-chauffeurs');
   assert.equal(await evaluate('document.body.innerText.includes("CI-DRV-001")'),true);
   assert.equal(await evaluate('!!document.querySelector("input[name=employeeCode]")'),true);
+  const driver=(await driverResponse.json()).data;
+  const readyVehicle=await fetch(base+'/api/saas/vehicles/'+encodeURIComponent(vehicle.id),{method:'PATCH',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({version:1,status:'available'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(readyVehicle.status,200);
+  const assignmentResponse=await fetch(base+'/api/saas/assignments',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({vehicleId:vehicle.id,driverId:driver.id,startsAt:'2026-12-07T08:00:00Z',endsAt:'2026-12-07T10:00:00Z'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(assignmentResponse.status,201);
+  await page('/saas/assignments','Planification de la flotte','15-planification');
+  assert.equal(await evaluate('document.querySelector("tbody")?.innerText.includes("CI FLEET 001")'),true);
+  assert.equal(await evaluate('document.querySelector("tbody")?.innerText.includes("CI-DRV-001")'),true);
+  assert.equal(await evaluate('!!document.querySelector("select[name=vehicleId]")'),true);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -157,6 +166,7 @@ try {
   assert.equal(await evaluate('document.body.innerText.includes("Mamou")'), false, 'Hidden shipment visible');
   await page('/saas/fleet', 'Accès refusé');
   await page('/saas/drivers', 'Accès refusé');
+  await page('/saas/assignments','Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await page('/saas/missions', 'Mes missions', '10-missions-mobile');
