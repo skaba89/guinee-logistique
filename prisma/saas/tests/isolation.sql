@@ -103,4 +103,28 @@ DO $vehicle_collector$
 BEGIN
  IF (SELECT count(*) FROM "Vehicle") <> 0 THEN RAISE EXCEPTION 'Vehicle collector leak'; END IF;
 END $vehicle_collector$;
+RESET ROLE;
+DO $challenge_check$
+BEGIN
+ IF has_table_privilege('gl_tenant', '"MfaChallenge"', 'SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('gl_auth', '"MfaChallenge"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+ RAISE EXCEPTION 'Dormant challenge exposed';
+ END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"MfaChallenge"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+ RAISE EXCEPTION 'Challenge RLS missing';
+ END IF;
+ INSERT INTO "MfaChallenge" ("tokenHash","organizationId","accountId","createdAt","expiresAt")
+ VALUES (repeat('a',64),'a','u',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + INTERVAL '5 minutes');
+ BEGIN
+ INSERT INTO "MfaChallenge" ("tokenHash","organizationId","accountId","createdAt","expiresAt")
+ VALUES (repeat('b',64),'a','u',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP + INTERVAL '6 minutes');
+ RAISE EXCEPTION 'Excessive challenge duration accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "MfaChallenge" SET attempts=6 WHERE "tokenHash"=repeat('a',64);
+ RAISE EXCEPTION 'Excessive challenge attempts accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $challenge_check$;
 ROLLBACK;
