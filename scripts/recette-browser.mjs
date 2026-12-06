@@ -154,6 +154,10 @@ try {
   assert.equal(await evaluate('document.querySelector("tbody")?.innerText.includes("CI FLEET 001")'),true);
   assert.equal(await evaluate('document.querySelector("tbody")?.innerText.includes("CI-DRV-001")'),true);
   assert.equal(await evaluate('!!document.querySelector("select[name=vehicleId]")'),true);
+  const positionPath='/saas/fleet/'+encodeURIComponent(vehicle.id)+'/position';
+  await page(positionPath,'Position GPS','16-position-gps');
+  assert.equal(await evaluate('document.body.innerText.includes("Aucune position GPS valide enregistrée.")'),true);
+  assert.equal(await evaluate('!!document.querySelector("iframe")'),false);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -167,6 +171,7 @@ try {
   await page('/saas/fleet', 'Accès refusé');
   await page('/saas/drivers', 'Accès refusé');
   await page('/saas/assignments','Accès refusé');
+  await page(positionPath,'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await page('/saas/missions', 'Mes missions', '10-missions-mobile');
