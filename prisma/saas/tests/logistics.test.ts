@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as positionGet } from '../../../src/app/api/saas/vehicles/[id]/position/route';
 import { GET as assignmentGet, POST as assignmentPost } from '../../../src/app/api/saas/assignments/route';
 import { POST as gpsPost } from '../../../src/app/api/saas/gps/observations/route';
 import { POST as deviceRevoke } from '../../../src/app/api/saas/vehicles/[id]/devices/[deviceId]/revoke/route';
@@ -188,6 +189,20 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
       expect((await gpsPost(gpsRequest(fresh.token,{...observation,eventId:'ci-gps-002'}))).status).toBe(401);
       expect(await admin.gpsObservation.count({where:{vehicleId:vehicle.id}})).toBe(1);
       await expect((async()=>{await restricted.gpsObservation.findMany();})()).rejects.toThrow();
+      const positionPath=vehiclePath+'/position';
+      const positionResponse=await positionGet(req(positionPath,'GET',tokens[0]),vehicleContext);
+      expect(positionResponse.status).toBe(200);
+      const position=(await positionResponse.json()).data;
+      expect(position.vehicle.id).toBe(vehicle.id);
+      expect(position.position.latitude).toBe(observation.latitude);
+      expect(position.position.longitude).toBe(observation.longitude);
+      expect(position.freshness).toBe('recent');
+      expect(position.position.eventId).toBeUndefined();
+      expect((await positionGet(req(positionPath,'GET',tokens[1]),vehicleContext)).status).toBe(403);
+      expect((await positionGet(req(positionPath,'GET',tokens[2]),vehicleContext)).status).toBe(404);
+      expect((await positionGet(req(positionPath,'GET',tokens[3]),vehicleContext)).status).toBe(403);
+      expect(await restricted.gpsObservation.findMany({select:{latitude:true}})).toEqual([]);
+
     } finally {
       if(previousGpsFlag===undefined)delete process.env.SAAS_GPS_INGESTION_ENABLED;
       else process.env.SAAS_GPS_INGESTION_ENABLED=previousGpsFlag;
