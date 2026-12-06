@@ -171,6 +171,18 @@ try {
   await page('/saas/fuel','Gestion du carburant','18-carburant-mobile');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
   await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  const maintenanceFixture={vehicleId:vehicle.id,eventId:'ci-browser-maint-001',category:'preventive',summary:'Vidange recette CI',scheduledAt:new Date(Date.now()+86400000).toISOString(),dueOdometerKm:130000};
+  const maintenanceRequest=body=>fetch(base+'/api/saas/maintenance',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  assert.equal((await maintenanceRequest(maintenanceFixture)).status,201);
+  assert.equal((await maintenanceRequest(maintenanceFixture)).status,200);
+  assert.equal((await maintenanceRequest({...maintenanceFixture,summary:'Divergence CI'})).status,409);
+  await page('/saas/maintenance','Maintenance de flotte','19-maintenance');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).filter(r=>r.innerText.includes("CI FLEET 001")&&r.innerText.includes("Vidange recette CI")&&r.innerText.includes("Planifiée")).length'),1);
+  assert.equal(await evaluate('!!document.querySelector("input[name=summary]")'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await page('/saas/maintenance','Maintenance de flotte','20-maintenance-mobile');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -185,6 +197,7 @@ try {
   await page('/saas/drivers', 'Accès refusé');
   await page('/saas/assignments','Accès refusé');
   await page('/saas/fuel','Accès refusé');
+  await page('/saas/maintenance','Accès refusé');
   await page(positionPath,'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
