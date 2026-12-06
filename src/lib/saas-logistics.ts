@@ -317,3 +317,27 @@ export function vehicleHistory(identity:Identity,id:string) {
     return {vehicle,events};
   });
 }
+
+export const driverInput=z.object({
+  employeeCode:z.string().trim().min(1).max(32).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/).transform(v=>v.toUpperCase()),
+  displayName:z.string().trim().min(1).max(150),
+}).strict();
+
+export function listDrivers(identity:Identity) {
+  return tenant(identity,false,tx=>tx.driver.findMany({where:{organizationId:identity.organizationId},orderBy:[{displayName:'asc'},{id:'asc'}],take:100}));
+}
+
+export function createDriver(identity:Identity,input:unknown) {
+  if(!hasRole(identity,['admin','manager'])) throw new LogisticsError(403,'Accès refusé');
+  const data=driverInput.parse(input);
+  return tenant(identity,true,async tx=>{
+    const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+    if(!membership?.active||!['admin','manager'].includes(membership.role)) throw new LogisticsError(403,'Accès refusé');
+    await tx.$queryRaw`SELECT set_config('gl.driver_actor', ${identity.accountId}, true)`;
+    try {return await tx.driver.create({data:{...data,organizationId:identity.organizationId}});}
+    catch(error) {
+      if(typeof error==='object'&&error!==null&&'code' in error&&error.code==='P2002') throw new LogisticsError(409,'Matricule déjà enregistré');
+      throw error;
+    }
+  });
+}
