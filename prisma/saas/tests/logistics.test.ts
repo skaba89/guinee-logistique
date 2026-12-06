@@ -175,6 +175,10 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
       process.env.SAAS_GPS_INGESTION_ENABLED='false';
       expect((await gpsPost(gpsRequest(fresh.token,observation))).status).toBe(503);
       process.env.SAAS_GPS_INGESTION_ENABLED='true';
+      expect((await gpsPost(gpsRequest(fresh.token,{...observation,eventId:'x'.repeat(5000)}))).status).toBe(413);
+      expect((await gpsPost(gpsRequest(fresh.token,{...observation,eventId:'é'.repeat(2100)}))).status).toBe(413);
+      expect((await gpsPost(new NextRequest(origin+'/api/saas/gps/observations',{method:'POST',headers:{Authorization:'Bearer '+fresh.token,'Content-Type':'application/json','Content-Length':'999999'},body:JSON.stringify(observation)}))).status).toBe(413);
+
       expect((await gpsPost(gpsRequest(credential.token,observation))).status).toBe(401);
       expect((await gpsPost(gpsRequest(fresh.token,{...observation,organizationId:'log-b'}))).status).toBe(400);
       const submissions=await Promise.all([0,1].map(()=>gpsPost(gpsRequest(fresh.token,observation))));
