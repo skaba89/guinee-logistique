@@ -25,6 +25,8 @@ jobs:
       - run: bunx prisma generate --schema prisma/saas/schema.prisma
       - name: Reject invalid backups before restore
         run: bash scripts/test-restore-integrity.sh
+      - name: Reject unsafe offsite backup transfers
+        run: bash scripts/test-offsite-guards.sh
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run build
