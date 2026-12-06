@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { gpsDeviceDigest,newGpsDeviceToken,matchesGpsDeviceToken } from '../../../src/lib/saas-gps-device-token';
 import { parseGpsObservation } from '../../../src/lib/saas-gps-input';
 import { parseMfaKey } from '../../../src/lib/saas-mfa-key';
 import { newMfaChallenge, challengeDigest, isChallengeCurrent, MFA_CHALLENGE_TTL_MS } from '../../../src/lib/saas-mfa-challenge';
@@ -200,4 +201,18 @@ test('GPS observation contract rejects invalid coordinates, timestamps and tenan
     expect(()=>parseGpsObservation({...valid,...invalid},now)).toThrow();
   }
   expect(()=>parseGpsObservation(valid,new Date(NaN))).toThrow();
+});
+
+test('GPS device credentials are canonical, opaque and domain-separated',()=>{
+  const first=newGpsDeviceToken(),second=newGpsDeviceToken();
+  expect(first.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(first.digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(first.digest).not.toBe(second.digest);
+  expect(gpsDeviceDigest(first.token)).toBe(first.digest);
+  expect(gpsDeviceDigest(first.token)).not.toBe(challengeDigest(first.token));
+  expect(matchesGpsDeviceToken(first.token,first.digest)).toBe(true);
+  expect(matchesGpsDeviceToken(second.token,first.digest)).toBe(false);
+  expect(matchesGpsDeviceToken(first.token,'invalid')).toBe(false);
+  expect(gpsDeviceDigest('A'.repeat(42)+'B')).toBeNull();
+  expect(gpsDeviceDigest('invalid')).toBeNull();
 });
