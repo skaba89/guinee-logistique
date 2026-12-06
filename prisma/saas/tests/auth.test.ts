@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { fuelInput,parseFuelEntry } from '../../../src/lib/saas-fuel-input';
 import { gpsPositionView } from '../../../src/lib/saas-gps-view';
 import { gpsFreshness } from '../../../src/lib/saas-gps-freshness';
 import { assignmentInput,assignmentOverlaps } from '../../../src/lib/saas-assignment-input';
@@ -255,4 +256,15 @@ test('GPS display contract exposes only validated observation fields and freshne
  expect(gpsPositionView({...fixture,longitude:NaN},now)).toEqual({position:null,freshness:'unknown'});
  expect(gpsPositionView({...fixture,observedAt:new Date('2026-12-06T09:01:00Z')},now)).toEqual({position:null,freshness:'unknown'});
  expect(gpsPositionView({...fixture,speedKmh:-1,accuracyMeters:Infinity},now).position).toMatchObject({speedKmh:null,accuracyMeters:null});
+});
+
+test('fuel contract enforces integer quantities, currency and tenant boundaries',()=>{
+ const now=new Date('2026-12-06T12:00:00Z');
+ const fixture={vehicleId:'vehicle-1',eventId:'fuel-001',volumeMl:50000,amountMinor:600000,currency:'GNF',odometerKm:125000,recordedAt:now.toISOString()};
+ expect(parseFuelEntry(fixture,now)).toMatchObject({volumeMl:50000,amountMinor:600000,recordedAt:now});
+ for(const invalid of [{volumeMl:0},{volumeMl:1.5},{volumeMl:2000001},{amountMinor:0},{amountMinor:2.5},{currency:'XXX'},{odometerKm:-1},{organizationId:'foreign'},{actorId:'forged'},{eventId:'bad event'},{recordedAt:'invalid'}]){
+  expect(fuelInput.safeParse({...fixture,...invalid}).success).toBe(false);
+ }
+ expect(()=>parseFuelEntry({...fixture,recordedAt:'2026-12-06T12:06:00Z'},now)).toThrow();
+ expect(()=>parseFuelEntry(fixture,new Date(NaN))).toThrow();
 });
