@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
 import { listVehicles, fleetOverview } from '../../../src/lib/saas-logistics';
 import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
@@ -100,6 +101,17 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(await fleetOverview({...identity,accountId:users[2],organizationId:'log-b'})).toEqual({total:'0',available:'0',maintenance:'0',inactive:'0'});
     await expect(fleetOverview({...identity,accountId:users[3],role:'client'})).rejects.toThrow('Accès refusé');
     expect(await listVehicles({...identity,accountId:users[2],organizationId:'log-b'})).toEqual([]);
+    const vehiclePath=fleetPath+'/'+vehicle.id, vehicleContext={params:Promise.resolve({id:vehicle.id})};
+    expect((await vehiclePatch(req(vehiclePath,'PATCH',tokens[1],{version:0,status:'maintenance'}),vehicleContext)).status).toBe(403);
+    expect((await vehiclePatch(req(vehiclePath,'PATCH',tokens[2],{version:0,status:'maintenance'}),vehicleContext)).status).toBe(404);
+    expect((await vehiclePatch(req(vehiclePath,'PATCH',tokens[0],{version:0,status:'maintenance',organizationId:'log-b'}),vehicleContext)).status).toBe(400);
+    const fleetChanges=await Promise.all([0,1].map(()=>vehiclePatch(req(vehiclePath,'PATCH',tokens[0],{version:0,status:'maintenance'}),vehicleContext)));
+    expect(fleetChanges.map(r=>r.status).sort()).toEqual([200,409]);
+    expect(await admin.vehicleEvent.count({where:{vehicleId:vehicle.id,action:'status_changed',previousStatus:'available',newStatus:'maintenance'}})).toBe(1);
+    expect(await fleetOverview(identity)).toEqual({total:'1',available:'0',maintenance:'1',inactive:'0'});
+    expect((await vehiclePatch(req(vehiclePath,'PATCH',tokens[0],{version:1,status:'inactive'}),vehicleContext)).status).toBe(200);
+    expect(await admin.vehicleEvent.count({where:{vehicleId:vehicle.id,action:'status_changed'}})).toBe(2);
+
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
