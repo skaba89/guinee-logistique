@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
+import { gpsPositionView } from './saas-gps-view';
 import { assignmentInput } from './saas-assignment-input';
 import { newGpsDeviceToken } from './saas-gps-device-token';
 
@@ -434,4 +435,13 @@ export async function createFleetAssignment(identity:Identity,input:unknown){
  }
  }
  throw new LogisticsError(503,'Service indisponible');
+}
+
+export function latestVehiclePosition(identity:Identity,vehicleId:string){
+ return gpsManager(identity,false,async tx=>{
+  const vehicle=await tx.vehicle.findFirst({where:{id:vehicleId,organizationId:identity.organizationId},select:{id:true,registration:true}});
+  if(!vehicle)throw new LogisticsError(404,'Véhicule introuvable');
+  const observation=await tx.gpsObservation.findFirst({where:{organizationId:identity.organizationId,vehicleId},orderBy:[{observedAt:'desc'},{id:'desc'}],select:{latitude:true,longitude:true,observedAt:true,speedKmh:true,accuracyMeters:true}});
+  return {vehicle,...gpsPositionView(observation,new Date())};
+ });
 }

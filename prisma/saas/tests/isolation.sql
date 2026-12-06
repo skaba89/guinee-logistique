@@ -134,6 +134,8 @@ RESET ROLE;
 DO $gps_check$
 BEGIN
  IF has_table_privilege('gl_tenant', '"GpsObservation"', 'SELECT,INSERT,UPDATE,DELETE')
+ OR NOT has_column_privilege('gl_tenant', '"GpsObservation"', 'latitude', 'SELECT')
+ OR has_column_privilege('gl_tenant', '"GpsObservation"', 'eventId', 'SELECT')
  OR has_table_privilege('gl_auth', '"GpsObservation"', 'SELECT,INSERT,UPDATE,DELETE') THEN
  RAISE EXCEPTION 'Dormant GPS observations exposed';
  END IF;
