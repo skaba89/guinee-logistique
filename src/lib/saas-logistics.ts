@@ -4,6 +4,7 @@ import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
 import { fuelInput } from './saas-fuel-input';
+import { maintenanceInput } from './saas-maintenance-input';
 import { gpsPositionView } from './saas-gps-view';
 import { assignmentInput } from './saas-assignment-input';
 import { newGpsDeviceToken } from './saas-gps-device-token';
@@ -470,6 +471,32 @@ export function createFuelEntry(identity:Identity,input:unknown){
   const inserted=await tx.fuelEntry.createMany({data:[{...data,recordedAt,id,organizationId:identity.organizationId}],skipDuplicates:true});
   const entry=await tx.fuelEntry.findUniqueOrThrow({where:{organizationId_vehicleId_eventId:{organizationId:identity.organizationId,vehicleId:data.vehicleId,eventId:data.eventId}}});
   if(entry.volumeMl!==data.volumeMl||entry.amountMinor!==data.amountMinor||entry.currency!==data.currency||entry.odometerKm!==data.odometerKm||entry.recordedAt.getTime()!==recordedAt.getTime())throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
+  return {entry,created:inserted.count===1};
+ });
+}
+
+async function maintenanceManager<T>(identity:Identity,write:boolean,action:(tx:Prisma.TransactionClient)=>Promise<T>){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ return tenant(identity,write,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  await tx.$queryRaw`SELECT set_config('gl.maintenance_actor', ${identity.accountId}, true)`;
+  return action(tx);
+ });
+}
+export function listMaintenanceRequests(identity:Identity){
+ return maintenanceManager(identity,false,tx=>tx.maintenanceRequest.findMany({where:{organizationId:identity.organizationId},include:{vehicle:{select:{registration:true}}},orderBy:[{scheduledAt:'asc'},{id:'asc'}],take:100}));
+}
+export function createMaintenanceRequest(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=maintenanceInput.parse(input),scheduledAt=new Date(data.scheduledAt);
+ if(!Number.isFinite(scheduledAt.getTime())||scheduledAt.getTime()>Date.now()+366*86400000)throw new LogisticsError(400,'Date de maintenance invalide');
+ return maintenanceManager(identity,true,async tx=>{
+  const vehicle=await tx.vehicle.findFirst({where:{organizationId:identity.organizationId,id:data.vehicleId},select:{id:true}});
+  if(!vehicle)throw new LogisticsError(404,'Véhicule introuvable');
+  const inserted=await tx.maintenanceRequest.createMany({data:[{...data,scheduledAt,id:randomUUID(),organizationId:identity.organizationId}],skipDuplicates:true});
+  const entry=await tx.maintenanceRequest.findUniqueOrThrow({where:{organizationId_vehicleId_eventId:{organizationId:identity.organizationId,vehicleId:data.vehicleId,eventId:data.eventId}}});
+  if(entry.category!==data.category||entry.summary!==data.summary||entry.scheduledAt.getTime()!==scheduledAt.getTime()||entry.dueOdometerKm!==(data.dueOdometerKm??null))throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
   return {entry,created:inserted.count===1};
  });
 }
