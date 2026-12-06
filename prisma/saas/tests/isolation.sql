@@ -273,4 +273,36 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $fuel_check$;
+RESET ROLE;
+DO $maintenance_check$
+BEGIN
+ IF has_table_privilege('gl_tenant','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant maintenance exposed'; END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"MaintenanceRequest"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Maintenance RLS missing'; END IF;
+ INSERT INTO "MaintenanceRequest" ("id","organizationId","vehicleId","eventId","category","summary","scheduledAt","dueOdometerKm") VALUES ('maint-a','a','vehicle-a','maint-001','preventive','Fixture',CURRENT_TIMESTAMP,130000);
+ BEGIN
+ INSERT INTO "MaintenanceRequest" ("id","organizationId","vehicleId","eventId","category","summary","scheduledAt") VALUES ('maint-duplicate','a','vehicle-a','maint-001','preventive','Fixture',CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Duplicate maintenance event accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "MaintenanceRequest" ("id","organizationId","vehicleId","eventId","category","summary","scheduledAt") VALUES ('maint-cross','b','vehicle-a','maint-002','preventive','Fixture',CURRENT_TIMESTAMP);
+ RAISE EXCEPTION 'Cross-tenant maintenance accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "MaintenanceRequest" SET "status"='unknown' WHERE id='maint-a';
+ RAISE EXCEPTION 'Unknown maintenance status accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "MaintenanceRequest" SET "dueOdometerKm"=-1 WHERE id='maint-a';
+ RAISE EXCEPTION 'Negative maintenance mileage accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "MaintenanceRequest" SET "scheduledAt"="createdAt"+INTERVAL '367 days' WHERE id='maint-a';
+ RAISE EXCEPTION 'Excessive maintenance schedule accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $maintenance_check$;
 ROLLBACK;
