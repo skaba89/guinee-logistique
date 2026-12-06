@@ -170,6 +170,9 @@ DO $device_check$
 BEGIN
  IF NOT has_table_privilege('gl_tenant', '"GpsDevice"', 'INSERT')
  OR has_table_privilege('gl_tenant', '"GpsDevice"', 'SELECT,UPDATE,DELETE')
+ OR NOT has_column_privilege('gl_tenant', '"GpsDevice"', 'revokedAt', 'UPDATE')
+ OR NOT has_column_privilege('gl_tenant', '"GpsDevice"', 'label', 'SELECT')
+ OR has_column_privilege('gl_tenant', '"GpsDevice"', 'tokenHash', 'SELECT,UPDATE')
  OR has_table_privilege('gl_auth', '"GpsDevice"', 'SELECT,INSERT,UPDATE,DELETE') THEN
  RAISE EXCEPTION 'Dormant GPS credentials exposed';
  END IF;
