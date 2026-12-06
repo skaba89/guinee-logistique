@@ -1,5 +1,7 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { POST as devicePost } from '../../../src/app/api/saas/vehicles/[id]/devices/route';
+import { gpsDeviceDigest } from '../../../src/lib/saas-gps-device-token';
 import { GET as driverGet, POST as driverPost } from '../../../src/app/api/saas/drivers/route';
 import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
@@ -119,6 +121,26 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(()=>vehicleHistory({...identity,accountId:users[1],role:'viewer'},vehicle.id)).toThrow('Accès refusé');
     expect(await restricted.vehicleEvent.count()).toBe(0);
 
+    const devicePath=vehiclePath+'/devices';
+    expect((await devicePost(req(devicePath,'POST',tokens[0],{label:'CI device'}),vehicleContext)).status).toBe(409);
+    expect((await devicePost(req(devicePath,'POST',tokens[1],{label:'CI device'}),vehicleContext)).status).toBe(403);
+    expect((await devicePost(req(devicePath,'POST',tokens[2],{label:'CI device'}),vehicleContext)).status).toBe(404);
+    await admin.vehicle.update({where:{id:vehicle.id},data:{status:'available'}});
+    expect((await devicePost(req(devicePath,'POST',tokens[0],{label:'CI device',organizationId:'log-b'}),vehicleContext)).status).toBe(400);
+    const provisioned=await devicePost(req(devicePath,'POST',tokens[0],{label:'CI device'}),vehicleContext);
+    expect(provisioned.status).toBe(201);
+    const credential=(await provisioned.json()).data;
+    expect(credential.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(credential.tokenHash).toBeUndefined();
+    const storedDevice=await admin.gpsDevice.findUniqueOrThrow({where:{id:credential.id}});
+    const expectedDigest=gpsDeviceDigest(credential.token);
+    if (!expectedDigest) throw new Error('Invalid issued GPS token');
+    expect(storedDevice.tokenHash).toBe(expectedDigest);
+    expect(storedDevice.tokenHash).not.toBe(credential.token);
+    expect(storedDevice.organizationId).toBe('log-a');
+    expect(storedDevice.vehicleId).toBe(vehicle.id);
+    expect(storedDevice.expiresAt.getTime()-storedDevice.createdAt.getTime()).toBe(30*24*60*60*1000);
+    await expect((async()=>{await restricted.gpsDevice.findMany();})()).rejects.toThrow();
     const driverPath='/api/saas/drivers', driverFixture={employeeCode:'drv-001',displayName:'Conducteur fictif'};
     expect((await driverPost(req(driverPath,'POST',tokens[1],driverFixture))).status).toBe(403);
     expect((await driverPost(req(driverPath,'POST',tokens[0],{...driverFixture,organizationId:'log-b'}))).status).toBe(400);
@@ -142,6 +164,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.gpsDevice.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.driver.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.vehicleEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.vehicle.deleteMany({where:{organizationId:{in:orgs}}});
