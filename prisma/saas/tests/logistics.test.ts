@@ -2,7 +2,7 @@
 import { test, expect } from 'bun:test';
 import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
-import { listVehicles, fleetOverview } from '../../../src/lib/saas-logistics';
+import { listVehicles, fleetOverview, vehicleHistory } from '../../../src/lib/saas-logistics';
 import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, login, type Identity } from '../../../src/lib/saas-auth';
@@ -111,6 +111,12 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(await fleetOverview(identity)).toEqual({total:'1',available:'0',maintenance:'1',inactive:'0'});
     expect((await vehiclePatch(req(vehiclePath,'PATCH',tokens[0],{version:1,status:'inactive'}),vehicleContext)).status).toBe(200);
     expect(await admin.vehicleEvent.count({where:{vehicleId:vehicle.id,action:'status_changed'}})).toBe(2);
+    const history=await vehicleHistory(identity,vehicle.id);
+    expect(history.events.length).toBe(3);
+    expect(history.events.filter(e=>e.action==='status_changed').map(e=>e.newStatus).sort()).toEqual(['inactive','maintenance']);
+    await expect(vehicleHistory({...identity,accountId:users[2],organizationId:'log-b'},vehicle.id)).rejects.toThrow('Véhicule introuvable');
+    expect(()=>vehicleHistory({...identity,accountId:users[1],role:'viewer'},vehicle.id)).toThrow('Accès refusé');
+    expect(await restricted.vehicleEvent.count()).toBe(0);
 
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
