@@ -11,7 +11,7 @@ export async function POST(request:NextRequest){
   const authorization=request.headers.get('authorization')??'';
   const match=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization);
   if(!match)return json({error:'Non authentifié'},401);
-  if(!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'Format invalide'},415);
+  if(request.headers.get('content-type')?.split(';',1)[0].trim().toLowerCase()!=='application/json')return json({error:'Format invalide'},415);
   let body:unknown;
   try{
    body=await boundedJson(request,4096);
