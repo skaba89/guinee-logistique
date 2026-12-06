@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
+import { assignmentInput } from './saas-assignment-input';
 import { newGpsDeviceToken } from './saas-gps-device-token';
 
 let client: PrismaClient | undefined;
@@ -391,5 +392,31 @@ export function revokeGpsDevice(identity:Identity,vehicleId:string,id:string,inp
   if(device.revokedAt)return {id,revoked:true};
   await tx.gpsDevice.updateMany({where:{...where,revokedAt:null},data:{revokedAt:new Date()}});
   return {id,revoked:true};
+ });
+}
+
+export function listFleetAssignments(identity:Identity){
+ return tenant(identity,false,tx=>tx.fleetAssignment.findMany({where:{organizationId:identity.organizationId},include:{vehicle:{select:{registration:true}},driver:{select:{employeeCode:true,displayName:true}}},orderBy:[{startsAt:'desc'},{id:'desc'}],take:100}));
+}
+
+export function createFleetAssignment(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=assignmentInput.parse(input);
+ return tenant(identity,true,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  const vehicle=await tx.vehicle.findFirst({where:{organizationId:identity.organizationId,id:data.vehicleId}});
+  const driver=await tx.driver.findFirst({where:{organizationId:identity.organizationId,id:data.driverId}});
+  if(!vehicle||!driver)throw new LogisticsError(404,'Ressource introuvable');
+  if(vehicle.status!=='available'||driver.status!=='available')throw new LogisticsError(409,'Ressource indisponible');
+  await tx.$queryRaw`SELECT set_config('gl.assignment_actor', ${identity.accountId}, true)`;
+  const startsAt=new Date(data.startsAt),endsAt=new Date(data.endsAt),id=randomUUID();
+  try{
+   await tx.$executeRaw`INSERT INTO "FleetAssignment" ("id","organizationId","vehicleId","driverId","startsAt","endsAt") VALUES (${id},${identity.organizationId},${data.vehicleId},${data.driverId},${startsAt}::timestamp,${endsAt}::timestamp)`;
+  }catch(error){
+   if(typeof error==='object'&&error!==null&&'code' in error&&error.code==='P2010'&&'meta' in error&&typeof error.meta==='object'&&error.meta!==null&&'code' in error.meta&&error.meta.code==='23P01')throw new LogisticsError(409,'Ressource déjà affectée sur cette période');
+   throw error;
+  }
+  return {id,vehicleId:data.vehicleId,driverId:data.driverId,startsAt,endsAt};
  });
 }
