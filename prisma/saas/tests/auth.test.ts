@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { boundedJson, BodyLimitError } from '../../../src/lib/saas-bounded-json';
 import { maintenanceTransitionInput,planMaintenanceTransition } from '../../../src/lib/saas-maintenance-transition';
 import { canTransitionMaintenance,maintenanceStatuses,maintenanceDue } from '../../../src/lib/saas-maintenance-lifecycle';
 import { maintenanceInput,parseMaintenanceRequest } from '../../../src/lib/saas-maintenance-input';
@@ -308,4 +309,27 @@ test('maintenance transition contract rejects stale versions and terminal transi
  expect(planMaintenanceTransition({status:'unknown',version:0},{status:'cancelled',version:0})).toEqual({status:'invalid_current'});
  expect(planMaintenanceTransition({status:'planned',version:2147483647},{status:'cancelled',version:0})).toEqual({status:'invalid_current'});
  for(const invalid of [{version:-1},{version:1.5},{version:2147483647},{status:'unknown'},{organizationId:'foreign'},{actorId:'forged'}])expect(maintenanceTransitionInput.safeParse({version:0,status:'in_progress',...invalid}).success).toBe(false);
+});
+
+test('bounded JSON rejects oversized streams without trusting content length', async()=>{
+ const bytes=new TextEncoder();
+ let cancelled=false;
+ const stream=new ReadableStream<Uint8Array>({
+  start(controller){controller.enqueue(bytes.encode('{"data":"'));controller.enqueue(bytes.encode('é'.repeat(2048)));},
+  cancel(){cancelled=true;}
+ });
+ const request=new Request('https://fixture.invalid',{method:'POST',body:stream,duplex:'half'} as RequestInit);
+ await expect(boundedJson(request,4096)).rejects.toBeInstanceOf(BodyLimitError);
+ expect(cancelled).toBe(true);
+});
+test('bounded JSON counts UTF-8 bytes and handles split multibyte sequences',async()=>{
+ const payload=new TextEncoder().encode('{"data":"é"}');
+ const stream=new ReadableStream<Uint8Array>({start(controller){
+  for(const byte of payload)controller.enqueue(Uint8Array.of(byte));
+  controller.close();
+ }});
+ const request=new Request('https://fixture.invalid',{method:'POST',body:stream,duplex:'half'} as RequestInit);
+ expect(await boundedJson(request,payload.length)).toEqual({data:'é'});
+ const invalid=new Request('https://fixture.invalid',{method:'POST',body:Uint8Array.of(0xff)});
+ await expect(boundedJson(invalid,4096)).rejects.toThrow();
 });
