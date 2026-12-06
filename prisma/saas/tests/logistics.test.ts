@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
-import { listVehicles } from '../../../src/lib/saas-logistics';
+import { listVehicles, fleetOverview } from '../../../src/lib/saas-logistics';
 import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, login, type Identity } from '../../../src/lib/saas-auth';
@@ -96,6 +96,9 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect(await admin.vehicleEvent.count({where:{vehicleId:vehicle.id,actorId:users[0],action:'created'}})).toBe(1);
     expect((await listVehicles(identity,{q:'rc1234ab',status:'available'})).map(v=>v.id)).toEqual([vehicle.id]);
     expect(await listVehicles(identity,{status:'maintenance'})).toEqual([]);
+    expect(await fleetOverview(identity)).toEqual({total:'1',available:'1',maintenance:'0',inactive:'0'});
+    expect(await fleetOverview({...identity,accountId:users[2],organizationId:'log-b'})).toEqual({total:'0',available:'0',maintenance:'0',inactive:'0'});
+    await expect(fleetOverview({...identity,accountId:users[3],role:'client'})).rejects.toThrow('Accès refusé');
     expect(await listVehicles({...identity,accountId:users[2],organizationId:'log-b'})).toEqual([]);
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
