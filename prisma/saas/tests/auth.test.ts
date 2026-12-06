@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { parseGpsObservation } from '../../../src/lib/saas-gps-input';
 import { parseMfaKey } from '../../../src/lib/saas-mfa-key';
 import { newMfaChallenge, challengeDigest, isChallengeCurrent, MFA_CHALLENGE_TTL_MS } from '../../../src/lib/saas-mfa-challenge';
 import { newRecoveryCodes, recoveryDigest, matchesRecoveryCode } from '../../../src/lib/saas-mfa-recovery';
@@ -189,4 +190,14 @@ test('MFA key configuration fails closed without leaking key contents', () => {
   for (const value of [undefined,'','ab'.repeat(31),'zz'.repeat(32),' '+ 'ab'.repeat(32), 'ab'.repeat(32)+'\n']) {
     expect(()=>parseMfaKey(value)).toThrow('MFA encryption key missing or invalid');
   }
+});
+
+test('GPS observation contract rejects invalid coordinates, timestamps and tenant injection',()=>{
+  const now=new Date('2026-12-06T03:00:00Z');
+  const valid={eventId:'fixture-1',latitude:9.64,longitude:-13.58,observedAt:now.toISOString(),speedKmh:40,heading:180,accuracyMeters:5};
+  expect(parseGpsObservation(valid,now).observedAt).toEqual(now);
+  for(const invalid of [{latitude:91},{longitude:-181},{latitude:NaN},{speedKmh:-1},{heading:360},{accuracyMeters:-1},{organizationId:'foreign'},{vehicleId:'foreign'},{observedAt:'2026-12-06T03:06:00Z'},{observedAt:'2026-11-28T03:00:00Z'},{observedAt:'bad'},{eventId:'bad id'}]) {
+    expect(()=>parseGpsObservation({...valid,...invalid},now)).toThrow();
+  }
+  expect(()=>parseGpsObservation(valid,new Date(NaN))).toThrow();
 });
