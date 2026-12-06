@@ -78,6 +78,7 @@ try {
     assert.ok(token);
     await cdp('Network.clearBrowserCookies');
     assert.equal((await cdp('Network.setCookie', {name: 'gl_session', value: token, url: base, path: '/', secure: true, httpOnly: true, sameSite: 'Strict'})).success, true);
+    return token;
   }
   await page('/saas/login', 'Connexion', '01-connexion');
   const navigationPaths = () => evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Navigation professionnelle"] a'), a => a.getAttribute('href')).sort()`);
@@ -102,7 +103,7 @@ try {
     assert.deepEqual(layout, {noOverflow:true, fieldsVisible:true, passwordMasked:true, submitPresent:true}, 'Login layout at ' + width + 'px');
   }
   await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
-  await session('ci-admin@example.invalid');
+  const adminToken = await session('ci-admin@example.invalid');
   await page('/saas', 'Bienvenue', '02-administration');
   await expectNavigation(['/saas','/saas/logistics','/saas/fleet','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
   assert.equal(await evaluate('document.querySelector("#overview-title")?.textContent'), 'Control Tower');
@@ -116,6 +117,19 @@ try {
   assert.equal(await evaluate('!!document.querySelector("select[name=category]")'), true);
   assert.equal(await evaluate('!!document.querySelector("form[method=get] input[name=q]")'), true);
 
+  // Seed via the actual authenticated HTTP API, then verify the rendered lifecycle.
+  const vehicleResponse=await fetch(base+'/api/saas/vehicles',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({registrationCountry:'GN',registration:'CI FLEET 001',category:'truck'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(vehicleResponse.status,201);
+  const vehicle=(await vehicleResponse.json()).data;
+  assert.ok(vehicle.id);
+  await page('/saas/fleet','Gestion de flotte');
+  assert.equal(await evaluate('document.body.innerText.includes("CI FLEET 001")'),true);
+  assert.equal(await evaluate('!!document.querySelector("select[id^=status-]")'),true);
+  const mutation=await fetch(base+'/api/saas/vehicles/'+encodeURIComponent(vehicle.id),{method:'PATCH',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({version:0,status:'maintenance'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(mutation.status,200);
+  const historyPath='/saas/fleet/'+encodeURIComponent(vehicle.id)+'/history';
+  await page(historyPath,'Historique','12-flotte-historique');
+  assert.equal(await evaluate('document.body.innerText.includes("Disponible → Maintenance")'),true);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
