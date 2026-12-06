@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { maintenanceInput,parseMaintenanceRequest } from '../../../src/lib/saas-maintenance-input';
 import { fuelInput,parseFuelEntry } from '../../../src/lib/saas-fuel-input';
 import { gpsPositionView } from '../../../src/lib/saas-gps-view';
 import { gpsFreshness } from '../../../src/lib/saas-gps-freshness';
@@ -267,4 +268,15 @@ test('fuel contract enforces integer quantities, currency and tenant boundaries'
  }
  expect(()=>parseFuelEntry({...fixture,recordedAt:'2026-12-06T12:06:00Z'},now)).toThrow();
  expect(()=>parseFuelEntry(fixture,new Date(NaN))).toThrow();
+});
+
+test('maintenance contract validates categories, schedule and tenant boundaries',()=>{
+ const now=new Date('2026-12-06T12:00:00Z');
+ const fixture={vehicleId:'vehicle-1',eventId:'maintenance-001',category:'preventive',summary:' Vidange et contrôle ',scheduledAt:'2026-12-07T08:00:00Z',dueOdometerKm:130000};
+ expect(parseMaintenanceRequest(fixture,now)).toMatchObject({summary:'Vidange et contrôle',scheduledAt:new Date(fixture.scheduledAt),dueOdometerKm:130000});
+ for(const invalid of [{category:'unknown'},{summary:' '},{summary:'x'.repeat(201)},{scheduledAt:'invalid'},{dueOdometerKm:-1},{dueOdometerKm:1.5},{organizationId:'foreign'},{actorId:'forged'},{status:'completed'},{vehicleId:'../vehicle'}]){
+  expect(maintenanceInput.safeParse({...fixture,...invalid}).success).toBe(false);
+ }
+ expect(()=>parseMaintenanceRequest({...fixture,scheduledAt:'2028-01-01T00:00:00Z'},now)).toThrow();
+ expect(()=>parseMaintenanceRequest(fixture,new Date(NaN))).toThrow();
 });
