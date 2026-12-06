@@ -58,7 +58,8 @@ END $mfa_check$;
 DO $vehicle_check$
 BEGIN
   IF NOT has_table_privilege('gl_tenant', '"Vehicle"', 'SELECT')
-     OR has_table_privilege('gl_tenant', '"Vehicle"', 'INSERT,UPDATE,DELETE')
+     OR NOT has_table_privilege('gl_tenant', '"Vehicle"', 'INSERT')
+     OR has_table_privilege('gl_tenant', '"Vehicle"', 'UPDATE,DELETE')
      OR has_table_privilege('gl_auth', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE') THEN
     RAISE EXCEPTION 'Unexpected vehicle privileges';
   END IF;
