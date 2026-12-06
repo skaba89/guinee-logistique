@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { parseMfaKey } from '../../../src/lib/saas-mfa-key';
 import { newMfaChallenge, challengeDigest, isChallengeCurrent, MFA_CHALLENGE_TTL_MS } from '../../../src/lib/saas-mfa-challenge';
 import { newRecoveryCodes, recoveryDigest, matchesRecoveryCode } from '../../../src/lib/saas-mfa-recovery';
 import { enrollmentUri } from '../../../src/lib/saas-mfa-enrollment';
@@ -181,4 +182,11 @@ test('MFA challenge is opaque, canonical and expires at the exact boundary', () 
   expect(isChallengeCurrent(challenge.expiresAt, now-1)).toBe(false);
   expect(isChallengeCurrent(new Date(NaN), now)).toBe(false);
   expect(() => newMfaChallenge(-1)).toThrow();
+});
+
+test('MFA key configuration fails closed without leaking key contents', () => {
+  expect(parseMfaKey('ab'.repeat(32))).toEqual(Buffer.alloc(32,171));
+  for (const value of [undefined,'','ab'.repeat(31),'zz'.repeat(32),' '+ 'ab'.repeat(32), 'ab'.repeat(32)+'\n']) {
+    expect(()=>parseMfaKey(value)).toThrow('MFA encryption key missing or invalid');
+  }
 });
