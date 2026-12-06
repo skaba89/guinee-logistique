@@ -363,3 +363,33 @@ export function provisionGpsDevice(identity:Identity,vehicleId:string,input:unkn
   return {id,vehicleId,label:data.label,token,expiresAt};
  });
 }
+
+async function gpsManager<T>(identity:Identity,write:boolean,action:(tx:Prisma.TransactionClient)=>Promise<T>){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ return tenant(identity,write,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  await tx.$queryRaw`SELECT set_config('gl.gps_actor', ${identity.accountId}, true)`;
+  return action(tx);
+ });
+}
+const gpsMetadata={id:true,vehicleId:true,label:true,createdAt:true,expiresAt:true,revokedAt:true} as const;
+
+export function listGpsDevices(identity:Identity,vehicleId:string){
+ return gpsManager(identity,false,async tx=>{
+  if(!await tx.vehicle.findFirst({where:{id:vehicleId,organizationId:identity.organizationId},select:{id:true}}))throw new LogisticsError(404,'Véhicule introuvable');
+  return tx.gpsDevice.findMany({where:{organizationId:identity.organizationId,vehicleId},select:gpsMetadata,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});
+ });
+}
+
+export function revokeGpsDevice(identity:Identity,vehicleId:string,id:string,input:unknown){
+ z.object({}).strict().parse(input);
+ return gpsManager(identity,true,async tx=>{
+  const where={organizationId:identity.organizationId,vehicleId,id};
+  const device=await tx.gpsDevice.findFirst({where,select:gpsMetadata});
+  if(!device)throw new LogisticsError(404,'Équipement introuvable');
+  if(device.revokedAt)return {id,revoked:true};
+  await tx.gpsDevice.updateMany({where:{...where,revokedAt:null},data:{revokedAt:new Date()}});
+  return {id,revoked:true};
+ });
+}
