@@ -385,6 +385,7 @@ model Vehicle {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   events VehicleEvent[]
   observations GpsObservation[]
+  gpsDevices GpsDevice[]
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
   @@index([organizationId, status])
@@ -450,4 +451,17 @@ model Driver {
   @@unique([organizationId, id])
   @@unique([organizationId, employeeCode])
   @@index([organizationId, status])
+}
+
+model GpsDevice {
+  id String @id @default(cuid())
+  organizationId String
+  vehicleId String
+  label String
+  tokenHash String @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
+  @@index([organizationId, vehicleId])
 }
