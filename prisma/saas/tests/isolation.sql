@@ -165,4 +165,39 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $gps_check$;
+RESET ROLE;
+DO $device_check$
+BEGIN
+ IF has_table_privilege('gl_tenant', '"GpsDevice"', 'SELECT,INSERT,UPDATE,DELETE')
+ OR has_table_privilege('gl_auth', '"GpsDevice"', 'SELECT,INSERT,UPDATE,DELETE') THEN
+ RAISE EXCEPTION 'Dormant GPS credentials exposed';
+ END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid = '"GpsDevice"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+ RAISE EXCEPTION 'GPS device RLS missing';
+ END IF;
+ INSERT INTO "GpsDevice" ("id","organizationId","vehicleId","label","tokenHash","expiresAt")
+ VALUES ('device-a','a','vehicle-a','Fixture',repeat('c',64),CURRENT_TIMESTAMP+INTERVAL '30 days');
+ BEGIN
+ INSERT INTO "GpsDevice" ("id","organizationId","vehicleId","label","tokenHash","expiresAt")
+ VALUES ('device-duplicate','a','vehicle-a','Fixture',repeat('c',64),CURRENT_TIMESTAMP+INTERVAL '30 days');
+ RAISE EXCEPTION 'Duplicate device digest accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "GpsDevice" ("id","organizationId","vehicleId","label","tokenHash","expiresAt")
+ VALUES ('device-cross','b','vehicle-a','Fixture',repeat('d',64),CURRENT_TIMESTAMP+INTERVAL '30 days');
+ RAISE EXCEPTION 'Cross-tenant device accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "GpsDevice" SET "expiresAt"="createdAt" WHERE id='device-a';
+ RAISE EXCEPTION 'Invalid device expiry accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "GpsDevice" SET "tokenHash"='plaintext' WHERE id='device-a';
+ RAISE EXCEPTION 'Plaintext device token accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $device_check$;
 ROLLBACK;
