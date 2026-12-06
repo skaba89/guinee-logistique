@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { POST as gpsPost } from '../../../src/app/api/saas/gps/observations/route';
 import { POST as deviceRevoke } from '../../../src/app/api/saas/vehicles/[id]/devices/[deviceId]/revoke/route';
 import { GET as deviceGet, POST as devicePost } from '../../../src/app/api/saas/vehicles/[id]/devices/route';
 import { gpsDeviceDigest } from '../../../src/lib/saas-gps-device-token';
@@ -162,6 +163,34 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     const repeated=await admin.gpsDevice.findUniqueOrThrow({where:{id:credential.id}});
     expect(repeated.revokedAt?.getTime()).toEqual(revoked.revokedAt?.getTime());
 
+    const freshDevice=await devicePost(req(devicePath,'POST',tokens[0],{label:'CI ingestion'}),vehicleContext);
+    expect(freshDevice.status).toBe(201);
+    const fresh=(await freshDevice.json()).data;
+    const observation={eventId:'ci-gps-001',latitude:9.64,longitude:-13.58,observedAt:new Date().toISOString(),speedKmh:40};
+    const gpsRequest=(token:string,body:unknown)=>new NextRequest(origin+'/api/saas/gps/observations',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const previousGpsFlag=process.env.SAAS_GPS_INGESTION_ENABLED;
+    try {
+      process.env.SAAS_GPS_INGESTION_ENABLED='false';
+      expect((await gpsPost(gpsRequest(fresh.token,observation))).status).toBe(503);
+      process.env.SAAS_GPS_INGESTION_ENABLED='true';
+      expect((await gpsPost(gpsRequest(credential.token,observation))).status).toBe(401);
+      expect((await gpsPost(gpsRequest(fresh.token,{...observation,organizationId:'log-b'}))).status).toBe(400);
+      const submissions=await Promise.all([0,1].map(()=>gpsPost(gpsRequest(fresh.token,observation))));
+      expect(submissions.map(res=>res.status).sort()).toEqual([200,201]);
+      expect((await gpsPost(gpsRequest(fresh.token,{...observation,latitude:10}))).status).toBe(409);
+      const stored=await admin.gpsObservation.findMany({where:{eventId:observation.eventId}});
+      expect(stored.length).toBe(1);
+      expect(stored[0].organizationId).toBe('log-a');
+      expect(stored[0].vehicleId).toBe(vehicle.id);
+      expect(stored[0].latitude).toBe(observation.latitude);
+      await admin.gpsDevice.update({where:{id:fresh.id},data:{revokedAt:new Date()}});
+      expect((await gpsPost(gpsRequest(fresh.token,{...observation,eventId:'ci-gps-002'}))).status).toBe(401);
+      expect(await admin.gpsObservation.count({where:{vehicleId:vehicle.id}})).toBe(1);
+      await expect((async()=>{await restricted.gpsObservation.findMany();})()).rejects.toThrow();
+    } finally {
+      if(previousGpsFlag===undefined)delete process.env.SAAS_GPS_INGESTION_ENABLED;
+      else process.env.SAAS_GPS_INGESTION_ENABLED=previousGpsFlag;
+    }
     const driverPath='/api/saas/drivers', driverFixture={employeeCode:'drv-001',displayName:'Conducteur fictif'};
     expect((await driverPost(req(driverPath,'POST',tokens[1],driverFixture))).status).toBe(403);
     expect((await driverPost(req(driverPath,'POST',tokens[0],{...driverFixture,organizationId:'log-b'}))).status).toBe(400);
@@ -185,6 +214,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.gpsObservation.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.gpsDevice.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.driver.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.vehicleEvent.deleteMany({where:{organizationId:{in:orgs}}});
