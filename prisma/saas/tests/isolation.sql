@@ -276,7 +276,7 @@ END $fuel_check$;
 RESET ROLE;
 DO $maintenance_check$
 BEGIN
- IF has_table_privilege('gl_tenant','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant maintenance exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','SELECT') OR NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','INSERT') OR has_table_privilege('gl_tenant','"MaintenanceRequest"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant maintenance exposed'; END IF;
  IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"MaintenanceRequest"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Maintenance RLS missing'; END IF;
  INSERT INTO "MaintenanceRequest" ("id","organizationId","vehicleId","eventId","category","summary","scheduledAt","dueOdometerKm") VALUES ('maint-a','a','vehicle-a','maint-001','preventive','Fixture',CURRENT_TIMESTAMP,130000);
  BEGIN
