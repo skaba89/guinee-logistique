@@ -281,3 +281,26 @@ export function fleetOverview(identity: Identity) {
     return {total:row.total.toString(),available:row.available.toString(),maintenance:row.maintenance.toString(),inactive:row.inactive.toString()};
   });
 }
+
+export const vehicleStatusInput = z.object({
+  version:z.number().int().min(0).max(2147483646),
+  status:z.enum(['available','maintenance','inactive']),
+}).strict();
+
+export function updateVehicleStatus(identity:Identity,id:string,input:unknown) {
+  if (!hasRole(identity,['admin','manager'])) throw new LogisticsError(403,'Accès refusé');
+  const data=vehicleStatusInput.parse(input);
+  return tenant(identity,true,async tx=>{
+    const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+    if (!membership?.active || !['admin','manager'].includes(membership.role)) throw new LogisticsError(403,'Accès refusé');
+    await tx.$queryRaw`SELECT set_config('gl.vehicle_actor', ${identity.accountId}, true)`;
+    const where={organizationId:identity.organizationId,id};
+    const current=await tx.vehicle.findFirst({where});
+    if (!current) throw new LogisticsError(404,'Véhicule introuvable');
+    if (current.version!==data.version || current.status===data.status) throw new LogisticsError(409,'Version ou statut incompatible');
+    const changed=await tx.vehicle.updateMany({where:{...where,version:data.version},data:{status:data.status,version:{increment:1}}});
+    if(changed.count!==1) throw new LogisticsError(409,'Version incompatible');
+    await tx.vehicleEvent.createMany({data:[{organizationId:identity.organizationId,vehicleId:id,actorId:identity.accountId,action:'status_changed',previousStatus:current.status,newStatus:data.status}]});
+    return {id,status:data.status,version:data.version+1};
+  });
+}

@@ -60,6 +60,8 @@ BEGIN
   IF NOT has_table_privilege('gl_tenant', '"Vehicle"', 'SELECT')
      OR NOT has_table_privilege('gl_tenant', '"Vehicle"', 'INSERT')
      OR has_table_privilege('gl_tenant', '"Vehicle"', 'UPDATE,DELETE')
+     OR NOT has_column_privilege('gl_tenant', '"Vehicle"', 'status', 'UPDATE')
+     OR has_column_privilege('gl_tenant', '"Vehicle"', 'organizationId', 'UPDATE')
      OR has_table_privilege('gl_auth', '"Vehicle"', 'SELECT,INSERT,UPDATE,DELETE') THEN
     RAISE EXCEPTION 'Unexpected vehicle privileges';
   END IF;
