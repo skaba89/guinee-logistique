@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as fuelGet, POST as fuelPost } from '../../../src/app/api/saas/fuel/route';
 import { GET as positionGet } from '../../../src/app/api/saas/vehicles/[id]/position/route';
 import { GET as assignmentGet, POST as assignmentPost } from '../../../src/app/api/saas/assignments/route';
 import { POST as gpsPost } from '../../../src/app/api/saas/gps/observations/route';
@@ -237,6 +238,23 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await (await assignmentGet(req(assignmentPath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect((await assignmentGet(req(assignmentPath,'GET',tokens[3]))).status).toBe(403);
     expect(await restricted.fleetAssignment.count()).toBe(0);
+    const fuelPath='/api/saas/fuel';
+    const fuelFixture={vehicleId:vehicle.id,eventId:'ci-fuel-001',volumeMl:50000,amountMinor:600000,currency:'GNF',odometerKm:125000,recordedAt:new Date().toISOString()};
+    expect((await fuelPost(req(fuelPath,'POST',tokens[1],fuelFixture))).status).toBe(403);
+    expect((await fuelPost(req(fuelPath,'POST',tokens[2],fuelFixture))).status).toBe(404);
+    expect((await fuelPost(req(fuelPath,'POST',tokens[0],{...fuelFixture,organizationId:'log-b'}))).status).toBe(400);
+    const fuelWrites=await Promise.all([0,1].map(()=>fuelPost(req(fuelPath,'POST',tokens[0],fuelFixture))));
+    expect(fuelWrites.map(response=>response.status).sort()).toEqual([200,201]);
+    expect(await admin.fuelEntry.count({where:{vehicleId:vehicle.id}})).toBe(1);
+    expect((await fuelPost(req(fuelPath,'POST',tokens[0],{...fuelFixture,amountMinor:700000}))).status).toBe(409);
+    expect((await fuelPost(req(fuelPath,'POST',tokens[0],{...fuelFixture,eventId:'future',recordedAt:new Date(Date.now()+3600000).toISOString()}))).status).toBe(400);
+    const fuelList=await fuelGet(req(fuelPath,'GET',tokens[0]));
+    expect(fuelList.status).toBe(200);
+    expect((await fuelList.json()).data[0]).toMatchObject({volumeMl:50000,amountMinor:600000,currency:'GNF'});
+    expect((await fuelGet(req(fuelPath,'GET',tokens[1]))).status).toBe(403);
+    expect((await fuelGet(req(fuelPath,'GET',tokens[3]))).status).toBe(403);
+    expect((await (await fuelGet(req(fuelPath,'GET',tokens[2]))).json()).data).toEqual([]);
+    expect(await restricted.fuelEntry.count()).toBe(0);
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
@@ -250,6 +268,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.fuelEntry.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.fleetAssignment.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.gpsObservation.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.gpsDevice.deleteMany({where:{organizationId:{in:orgs}}});
