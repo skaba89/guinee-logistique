@@ -111,6 +111,16 @@ try {
   assert.equal(await evaluate('!!document.querySelector("iframe[src*=openstreetmap]")'), false, 'External map must not load before opt-in');
   assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).some(b => b.textContent === "Afficher la carte interactive")'), true);
   assert.equal(await evaluate('!!document.querySelector("a[href*=openstreetmap][rel*=noopener]")'), true);
+  const regionalOptions=await evaluate(`Array.from(document.querySelectorAll('section[aria-labelledby="geography-title"] select option'), o=>o.value)`);
+  assert.deepEqual(regionalOptions,['gn','ck','bk','fg','hg','gf']);
+  for(const width of [390,768,1440]){
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    await page('/saas','Bienvenue','14-control-tower-'+width);
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true,'Control Tower horizontal overflow at '+width);
+    assert.equal(await evaluate('!!document.querySelector("iframe[src*=openstreetmap]")'),false);
+  }
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+
 
   await page('/saas/fleet', 'Gestion de flotte', '11-flotte');
   assert.equal(await evaluate('!!document.querySelector("input[name=registration]")'), true, 'Admin vehicle form missing');
