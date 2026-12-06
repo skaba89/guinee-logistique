@@ -304,3 +304,16 @@ export function updateVehicleStatus(identity:Identity,id:string,input:unknown) {
     return {id,status:data.status,version:data.version+1};
   });
 }
+
+export function vehicleHistory(identity:Identity,id:string) {
+  if(!hasRole(identity,['admin','manager'])) throw new LogisticsError(403,'Accès refusé');
+  return tenant(identity,false,async tx=>{
+    const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+    if(!membership?.active||!['admin','manager'].includes(membership.role)) throw new LogisticsError(403,'Accès refusé');
+    await tx.$queryRaw`SELECT set_config('gl.vehicle_history_actor', ${identity.accountId}, true)`;
+    const vehicle=await tx.vehicle.findFirst({where:{id,organizationId:identity.organizationId},select:{id:true,registration:true,status:true}});
+    if(!vehicle) throw new LogisticsError(404,'Véhicule introuvable');
+    const events=await tx.vehicleEvent.findMany({where:{organizationId:identity.organizationId,vehicleId:id},select:{id:true,actorId:true,action:true,previousStatus:true,newStatus:true,createdAt:true},orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});
+    return {vehicle,events};
+  });
+}
