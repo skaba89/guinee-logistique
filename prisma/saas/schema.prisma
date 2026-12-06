@@ -66,6 +66,7 @@ model Membership {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   account        Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
   sessions Session[]
+  mfaChallenges MfaChallenge[]
   customerAccess CustomerAccess[]
   missions Mission[]
   @@id([organizationId, accountId])
@@ -384,4 +385,17 @@ model Vehicle {
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
   @@index([organizationId, status])
+}
+
+model MfaChallenge {
+  tokenHash String @id
+  organizationId String
+  accountId String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  consumedAt DateTime?
+  attempts Int @default(0)
+  membership Membership @relation(fields: [organizationId, accountId], references: [organizationId, accountId], onDelete: Cascade)
+  @@index([organizationId, accountId])
+  @@index([expiresAt])
 }
