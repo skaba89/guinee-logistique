@@ -130,6 +130,11 @@ try {
   const historyPath='/saas/fleet/'+encodeURIComponent(vehicle.id)+'/history';
   await page(historyPath,'Historique','12-flotte-historique');
   assert.equal(await evaluate('document.body.innerText.includes("Disponible → Maintenance")'),true);
+  const driverResponse=await fetch(base+'/api/saas/drivers',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({employeeCode:'CI-DRV-001',displayName:'Conducteur recette'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(driverResponse.status,201);
+  await page('/saas/drivers','Gestion des chauffeurs','13-chauffeurs');
+  assert.equal(await evaluate('document.body.innerText.includes("CI-DRV-001")'),true);
+  assert.equal(await evaluate('!!document.querySelector("input[name=employeeCode]")'),true);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -141,6 +146,7 @@ try {
   await expectNavigation(['/saas','/saas/portal','/saas/activity']);
   assert.equal(await evaluate('document.body.innerText.includes("Mamou")'), false, 'Hidden shipment visible');
   await page('/saas/fleet', 'Accès refusé');
+  await page('/saas/drivers', 'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await page('/saas/missions', 'Mes missions', '10-missions-mobile');
