@@ -231,9 +231,18 @@ export async function operationalFeed(identity:Identity){
   },portal);
 }
 
-export function listVehicles(identity: Identity) {
+export function listVehicles(identity: Identity, filters: {q?: string; status?: 'available' | 'maintenance' | 'inactive'} = {}) {
+  const q = (filters.q ?? '').trim().slice(0,80);
+  const plate = q.toUpperCase().replace(/[ -]/g, '');
   return tenant(identity, false, tx => tx.vehicle.findMany({
-    where: {organizationId: identity.organizationId},
+    where: {organizationId: identity.organizationId, status: filters.status,
+      ...(q ? {OR: [
+        {registration: {contains:q, mode:'insensitive'}},
+        ...(plate ? [{normalizedRegistration:{contains:plate}}] : []),
+        {make: {contains:q, mode:'insensitive'}},
+        {model: {contains:q, mode:'insensitive'}},
+      ]} : {}),
+    },
     orderBy: [{createdAt:'desc'}, {id:'asc'}],
     take: 100,
   }));
