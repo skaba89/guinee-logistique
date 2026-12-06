@@ -27,6 +27,8 @@ jobs:
         run: bash scripts/test-restore-integrity.sh
       - name: Reject unsafe offsite backup transfers
         run: bash scripts/test-offsite-guards.sh
+      - name: Verify simulated offsite roundtrip
+        run: bash scripts/test-offsite-roundtrip.sh
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run build
