@@ -207,7 +207,9 @@ END $device_check$;
 RESET ROLE;
 DO $assignment_check$
 BEGIN
- IF has_table_privilege('gl_tenant', '"FleetAssignment"', 'SELECT,INSERT,UPDATE,DELETE')
+ IF NOT has_table_privilege('gl_tenant', '"FleetAssignment"', 'SELECT')
+ OR NOT has_table_privilege('gl_tenant', '"FleetAssignment"', 'INSERT')
+ OR has_table_privilege('gl_tenant', '"FleetAssignment"', 'UPDATE,DELETE')
  OR has_table_privilege('gl_auth', '"FleetAssignment"', 'SELECT,INSERT,UPDATE,DELETE') THEN
  RAISE EXCEPTION 'Dormant fleet assignment exposed';
  END IF;
