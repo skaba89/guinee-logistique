@@ -2,6 +2,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/saas';
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
+import { vehicleInput } from './saas-vehicle-input';
 
 let client: PrismaClient | undefined;
 function db() {
@@ -246,4 +247,22 @@ export function listVehicles(identity: Identity, filters: {q?: string; status?: 
     orderBy: [{createdAt:'desc'}, {id:'asc'}],
     take: 100,
   }));
+}
+
+export function createVehicle(identity: Identity, input: unknown) {
+  if (!hasRole(identity, ['admin','manager'])) throw new LogisticsError(403, 'Accès refusé');
+  const data = vehicleInput.parse(input);
+  return tenant(identity, true, async tx => {
+    const membership = await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+    if (!membership?.active || !['admin','manager'].includes(membership.role)) throw new LogisticsError(403, 'Accès refusé');
+    await tx.$queryRaw`SELECT set_config('gl.vehicle_actor', ${identity.accountId}, true)`;
+    try {
+      const vehicle = await tx.vehicle.create({data:{...data,organizationId:identity.organizationId}});
+      await tx.vehicleEvent.createMany({data:[{organizationId:identity.organizationId,vehicleId:vehicle.id,actorId:identity.accountId,action:'created'}]});
+      return vehicle;
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') throw new LogisticsError(409, 'Immatriculation déjà enregistrée');
+      throw error;
+    }
+  });
 }

@@ -382,6 +382,7 @@ model Vehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  events VehicleEvent[]
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
   @@index([organizationId, status])
@@ -398,4 +399,15 @@ model MfaChallenge {
   membership Membership @relation(fields: [organizationId, accountId], references: [organizationId, accountId], onDelete: Cascade)
   @@index([organizationId, accountId])
   @@index([expiresAt])
+}
+
+model VehicleEvent {
+  id String @id @default(cuid())
+  organizationId String
+  vehicleId String
+  actorId String
+  action String
+  createdAt DateTime @default(now())
+  vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
+  @@index([organizationId, vehicleId])
 }

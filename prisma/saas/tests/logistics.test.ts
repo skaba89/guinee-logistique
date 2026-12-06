@@ -1,5 +1,7 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
+import { listVehicles } from '../../../src/lib/saas-logistics';
 import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, login, type Identity } from '../../../src/lib/saas-auth';
@@ -82,6 +84,19 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
       return tx.shipmentEvent.deleteMany({});
     })).rejects.toThrow();
     const identity:Identity={accountId:users[0],organizationId:'log-a',role:'admin',displayName:'Admin'};
+    const fleetPath='/api/saas/vehicles';
+    const fleetInput={registrationCountry:'GN',registration:'RC 1234-AB',category:'truck',payloadKg:20000};
+    expect((await vehiclePost(req(fleetPath,'POST',tokens[1],fleetInput))).status).toBe(403);
+    expect((await vehiclePost(req(fleetPath,'POST',tokens[0],fleetInput,'https://evil.invalid'))).status).toBe(403);
+    expect((await vehiclePost(req(fleetPath,'POST',tokens[0],{...fleetInput,organizationId:'log-b'}))).status).toBe(400);
+    const fleetResponse=await vehiclePost(req(fleetPath,'POST',tokens[0],fleetInput));
+    expect(fleetResponse.status).toBe(201);
+    const vehicle=(await fleetResponse.json()).data;
+    expect((await vehiclePost(req(fleetPath,'POST',tokens[0],{...fleetInput,registration:'rc1234ab'}))).status).toBe(409);
+    expect(await admin.vehicleEvent.count({where:{vehicleId:vehicle.id,actorId:users[0],action:'created'}})).toBe(1);
+    expect((await listVehicles(identity,{q:'rc1234ab',status:'available'})).map(v=>v.id)).toEqual([vehicle.id]);
+    expect(await listVehicles(identity,{status:'maintenance'})).toEqual([]);
+    expect(await listVehicles({...identity,accountId:users[2],organizationId:'log-b'})).toEqual([]);
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
@@ -95,6 +110,8 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.vehicleEvent.deleteMany({where:{organizationId:{in:orgs}}});
+    await admin.vehicle.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipment.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.customer.deleteMany({where:{organizationId:{in:orgs}}});
