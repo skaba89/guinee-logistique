@@ -23,6 +23,8 @@ jobs:
       - run: cp .env.example .env
       - run: bun run db:generate
       - run: bunx prisma generate --schema prisma/saas/schema.prisma
+      - name: Reject invalid backups before restore
+        run: bash scripts/test-restore-integrity.sh
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run build
