@@ -386,6 +386,7 @@ model Vehicle {
   events VehicleEvent[]
   observations GpsObservation[]
   gpsDevices GpsDevice[]
+  assignments FleetAssignment[]
   @@unique([organizationId, id])
   @@unique([organizationId, registrationCountry, normalizedRegistration], map: "Vehicle_org_country_plate_key")
   @@index([organizationId, status])
@@ -449,6 +450,7 @@ model Driver {
   createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   @@unique([organizationId, id])
+  assignments FleetAssignment[]
   @@unique([organizationId, employeeCode])
   @@index([organizationId, status])
 }
@@ -464,4 +466,18 @@ model GpsDevice {
   revokedAt DateTime?
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@index([organizationId, vehicleId])
+}
+
+model FleetAssignment {
+  id String @id @default(cuid())
+  organizationId String
+  vehicleId String
+  driverId String
+  startsAt DateTime
+  endsAt DateTime
+  createdAt DateTime @default(now())
+  vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
+  driver Driver @relation(fields: [organizationId, driverId], references: [organizationId, id], onDelete: Restrict)
+  @@index([organizationId, vehicleId, startsAt])
+  @@index([organizationId, driverId, startsAt])
 }
