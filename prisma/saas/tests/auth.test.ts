@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { gpsFreshness } from '../../../src/lib/saas-gps-freshness';
 import { assignmentInput,assignmentOverlaps } from '../../../src/lib/saas-assignment-input';
 import { gpsDeviceDigest,newGpsDeviceToken,matchesGpsDeviceToken } from '../../../src/lib/saas-gps-device-token';
 import { parseGpsObservation } from '../../../src/lib/saas-gps-input';
@@ -228,4 +229,18 @@ test('assignment contract rejects invalid intervals and tenant injection',()=>{
  expect(assignmentOverlaps(a,{startsAt:new Date('2026-12-06T09:00:00Z'),endsAt:new Date('2026-12-06T11:00:00Z')})).toBe(true);
  expect(assignmentOverlaps(a,{startsAt:new Date('2026-12-06T10:00:00Z'),endsAt:new Date('2026-12-06T11:00:00Z')})).toBe(false);
  expect(()=>assignmentOverlaps(a,{startsAt:new Date(NaN),endsAt:new Date()})).toThrow();
+});
+
+test('GPS freshness uses observation time, never invented positions or motion',()=>{
+ const now=new Date('2026-12-06T09:00:00Z');
+ const ago=(minutes:number)=>new Date(now.getTime()-minutes*60000);
+ expect(gpsFreshness(null,now)).toBe('unknown');
+ expect(gpsFreshness(ago(0),now)).toBe('recent');
+ expect(gpsFreshness(ago(5),now)).toBe('recent');
+ expect(gpsFreshness(ago(5.01),now)).toBe('delayed');
+ expect(gpsFreshness(ago(60),now)).toBe('delayed');
+ expect(gpsFreshness(ago(60.01),now)).toBe('stale');
+ expect(gpsFreshness(ago(-1),now)).toBe('unknown');
+ expect(gpsFreshness(new Date(NaN),now)).toBe('unknown');
+ expect(gpsFreshness(ago(1),new Date(NaN))).toBe('unknown');
 });
