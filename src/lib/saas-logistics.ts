@@ -266,3 +266,18 @@ export function createVehicle(identity: Identity, input: unknown) {
     }
   });
 }
+
+export function fleetOverview(identity: Identity) {
+  return tenant(identity, false, async tx => {
+    const rows = await tx.$queryRaw<Array<{total:bigint; available:bigint; maintenance:bigint; inactive:bigint}>>`
+      SELECT count(*) AS total,
+        count(*) FILTER (WHERE status='available') AS available,
+        count(*) FILTER (WHERE status='maintenance') AS maintenance,
+        count(*) FILTER (WHERE status='inactive') AS inactive
+      FROM "Vehicle" WHERE "organizationId"=${identity.organizationId}
+    `;
+    const row=rows[0];
+    if (!row) throw new LogisticsError(503,'Indicateurs flotte indisponibles');
+    return {total:row.total.toString(),available:row.available.toString(),maintenance:row.maintenance.toString(),inactive:row.inactive.toString()};
+  });
+}

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { pageSession } from '@/lib/saas-page';
 import { hasRole } from '@/lib/saas-auth';
-import { canReadLogistics, canManageFinance, operationalOverview } from '@/lib/saas-logistics';
+import { canReadLogistics, canManageFinance, operationalOverview, fleetOverview } from '@/lib/saas-logistics';
 import LogoutButton from '@/components/saas/logout-button';
 import Unavailable from '@/components/saas/unavailable';
 import ControlTowerMap from '@/components/saas/control-tower-map';
@@ -13,10 +13,12 @@ export default async function SaaSHome() {
   if (session.status === 'unavailable') return <Unavailable />;
   const { identity } = session;
   let overview: Awaited<ReturnType<typeof operationalOverview>> | null = null;
+  let fleet: Awaited<ReturnType<typeof fleetOverview>> | null = null;
   if (canReadLogistics(identity)) {
     try {
       overview = await operationalOverview(identity);
     } catch { /* Do not substitute invented metrics when the tenant database is unavailable. */ }
+    try { fleet = await fleetOverview(identity); } catch { /* Explicit unavailable state below. */ }
   }
   return <section className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -36,6 +38,13 @@ export default async function SaaSHome() {
           <dd className="mt-2 text-3xl font-semibold tabular-nums text-teal-700 dark:text-teal-300">{metric.value}</dd>
         </div>)}
       </dl> : <p role="status" className="mt-4 rounded-lg border p-3 text-sm">Indicateurs temporairement indisponibles. Les autres espaces restent accessibles selon vos droits.</p>}
+    </section>}
+    {canReadLogistics(identity) && <section aria-labelledby="fleet-kpis-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="fleet-kpis-title" className="text-xl font-semibold">Disponibilité de la flotte</h2><Link href="/saas/fleet" prefetch={false} className="text-sm text-teal-700 underline dark:text-teal-300">Ouvrir la flotte</Link></div>
+      {fleet ? <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[{label:'Véhicules enregistrés',value:fleet.total},{label:'Disponibles',value:fleet.available},{label:'Maintenance',value:fleet.maintenance},{label:'Inactifs',value:fleet.inactive}].map(m=><div key={m.label} className="min-w-0 rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt className="text-sm">{m.label}</dt><dd className="mt-2 text-2xl font-semibold tabular-nums">{m.value}</dd></div>)}
+      </dl> : <p role="status" className="mt-3 text-sm">Indicateurs flotte temporairement indisponibles.</p>}
+      <p className="mt-3 text-xs text-slate-500">Statuts enregistrés, sans mesure GPS de disponibilité réelle.</p>
     </section>}
     {canReadLogistics(identity) && <ControlTowerMap />}
     <dl className="rounded-xl border p-5 space-y-2">
