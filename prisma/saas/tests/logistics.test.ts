@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as assignmentGet, POST as assignmentPost } from '../../../src/app/api/saas/assignments/route';
 import { POST as gpsPost } from '../../../src/app/api/saas/gps/observations/route';
 import { POST as deviceRevoke } from '../../../src/app/api/saas/vehicles/[id]/devices/[deviceId]/revoke/route';
 import { GET as deviceGet, POST as devicePost } from '../../../src/app/api/saas/vehicles/[id]/devices/route';
@@ -201,6 +202,22 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await (await driverGet(req(driverPath,'GET',tokens[1]))).json()).data.length).toBe(1);
     expect((await (await driverGet(req(driverPath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect(await restricted.driver.count()).toBe(0);
+    const assignmentPath='/api/saas/assignments';
+    const driver=await admin.driver.findFirstOrThrow({where:{organizationId:'log-a',employeeCode:'DRV-001'}});
+    const assignment={vehicleId:vehicle.id,driverId:driver.id,startsAt:'2026-12-07T08:00:00Z',endsAt:'2026-12-07T10:00:00Z'};
+    expect((await assignmentPost(req(assignmentPath,'POST',tokens[1],assignment))).status).toBe(403);
+    expect((await assignmentPost(req(assignmentPath,'POST',tokens[2],assignment))).status).toBe(404);
+    expect((await assignmentPost(req(assignmentPath,'POST',tokens[0],{...assignment,organizationId:'log-b'}))).status).toBe(400);
+    const reservations=await Promise.all([0,1].map(()=>assignmentPost(req(assignmentPath,'POST',tokens[0],assignment))));
+    expect(reservations.map(r=>r.status).sort()).toEqual([201,409]);
+    expect(await admin.fleetAssignment.count({where:{organizationId:'log-a'}})).toBe(1);
+    expect((await assignmentPost(req(assignmentPath,'POST',tokens[0],{...assignment,startsAt:assignment.endsAt,endsAt:'2026-12-07T11:00:00Z'}))).status).toBe(201);
+    const ownAssignments=await assignmentGet(req(assignmentPath,'GET',tokens[1]));
+    expect(ownAssignments.status).toBe(200);
+    expect((await ownAssignments.json()).data.length).toBe(2);
+    expect((await (await assignmentGet(req(assignmentPath,'GET',tokens[2]))).json()).data).toEqual([]);
+    expect((await assignmentGet(req(assignmentPath,'GET',tokens[3]))).status).toBe(403);
+    expect(await restricted.fleetAssignment.count()).toBe(0);
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});
@@ -214,6 +231,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.fleetAssignment.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.gpsObservation.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.gpsDevice.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.driver.deleteMany({where:{organizationId:{in:orgs}}});
