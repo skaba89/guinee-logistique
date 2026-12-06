@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { gpsPositionView } from '../../../src/lib/saas-gps-view';
 import { gpsFreshness } from '../../../src/lib/saas-gps-freshness';
 import { assignmentInput,assignmentOverlaps } from '../../../src/lib/saas-assignment-input';
 import { gpsDeviceDigest,newGpsDeviceToken,matchesGpsDeviceToken } from '../../../src/lib/saas-gps-device-token';
@@ -243,4 +244,15 @@ test('GPS freshness uses observation time, never invented positions or motion',(
  expect(gpsFreshness(ago(-1),now)).toBe('unknown');
  expect(gpsFreshness(new Date(NaN),now)).toBe('unknown');
  expect(gpsFreshness(ago(1),new Date(NaN))).toBe('unknown');
+});
+
+test('GPS display contract exposes only validated observation fields and freshness',()=>{
+ const now=new Date('2026-12-06T09:00:00Z');
+ const fixture={latitude:9.64,longitude:-13.58,observedAt:new Date('2026-12-06T08:59:00Z'),speedKmh:40,accuracyMeters:5,tokenHash:'must-not-expose',organizationId:'fixture'};
+ expect(gpsPositionView(fixture,now)).toEqual({position:{latitude:9.64,longitude:-13.58,observedAt:'2026-12-06T08:59:00.000Z',speedKmh:40,accuracyMeters:5},freshness:'recent'});
+ expect(gpsPositionView(null,now)).toEqual({position:null,freshness:'unknown'});
+ expect(gpsPositionView({...fixture,latitude:91},now)).toEqual({position:null,freshness:'unknown'});
+ expect(gpsPositionView({...fixture,longitude:NaN},now)).toEqual({position:null,freshness:'unknown'});
+ expect(gpsPositionView({...fixture,observedAt:new Date('2026-12-06T09:01:00Z')},now)).toEqual({position:null,freshness:'unknown'});
+ expect(gpsPositionView({...fixture,speedKmh:-1,accuracyMeters:Infinity},now).position).toMatchObject({speedKmh:null,accuracyMeters:null});
 });
