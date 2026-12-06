@@ -158,6 +158,19 @@ try {
   await page(positionPath,'Position GPS','16-position-gps');
   assert.equal(await evaluate('document.body.innerText.includes("Aucune position GPS valide enregistrée.")'),true);
   assert.equal(await evaluate('!!document.querySelector("iframe")'),false);
+  const fuelFixture={vehicleId:vehicle.id,eventId:'ci-browser-fuel-001',volumeMl:50000,amountMinor:600000,currency:'GNF',odometerKm:125000,recordedAt:new Date().toISOString()};
+  const fuelRequest=body=>fetch(base+'/api/saas/fuel',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  assert.equal((await fuelRequest(fuelFixture)).status,201);
+  assert.equal((await fuelRequest(fuelFixture)).status,200);
+  assert.equal((await fuelRequest({...fuelFixture,amountMinor:700000})).status,409);
+  await page('/saas/fuel','Gestion du carburant','17-carburant');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).filter(r=>r.innerText.includes("CI FLEET 001")&&r.innerText.includes("600000 GNF")).length'),1);
+  assert.equal(await evaluate('!!document.querySelector("input[name=volumeMl]")'),true);
+  assert.equal(await evaluate('!!document.querySelector("select[name=currency]")'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await page('/saas/fuel','Gestion du carburant','18-carburant-mobile');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -171,6 +184,7 @@ try {
   await page('/saas/fleet', 'Accès refusé');
   await page('/saas/drivers', 'Accès refusé');
   await page('/saas/assignments','Accès refusé');
+  await page('/saas/fuel','Accès refusé');
   await page(positionPath,'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
