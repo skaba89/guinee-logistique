@@ -2,6 +2,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/saas';
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
+import { transportTransitionInput,planTransportTransition } from './saas-transport-transition';
 import { transportOrderInput } from './saas-transport-order-input';
 import { warehouseInput,warehouseLocationInput } from './saas-warehouse-input';
 import { aggregateFuelByCurrency } from './saas-fuel-aggregate';
@@ -591,3 +592,17 @@ export function createWarehouseLocation(identity:Identity,warehouseId:string,inp
 }
 
 export function fuelOverview(identity:Identity){return fuelManager(identity,false,tx=>aggregateFuelByCurrency(tx,identity.organizationId));}
+
+export function transitionTransportOrder(identity:Identity,id:string,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=transportTransitionInput.parse(input);
+ return transportManager(identity,true,async tx=>{
+  const current=await tx.transportOrder.findFirst({where:{id,organizationId:identity.organizationId}});
+  if(!current)throw new LogisticsError(404,'Ordre introuvable');
+  const plan=planTransportTransition(current,data);
+  if(plan.status!=='accepted'||!['confirmed','cancelled'].includes(plan.nextStatus)||!['draft','confirmed'].includes(plan.previousStatus))throw new LogisticsError(409,'Version ou transition incompatible');
+  const updated=await tx.transportOrder.updateMany({where:{id,organizationId:identity.organizationId,version:plan.previousVersion,status:plan.previousStatus},data:{status:plan.nextStatus,version:plan.nextVersion}});
+  if(updated.count!==1)throw new LogisticsError(409,'Ordre modifié simultanément');
+  return {id,status:plan.nextStatus,version:plan.nextVersion};
+ });
+}

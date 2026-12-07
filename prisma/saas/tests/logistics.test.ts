@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { PATCH as transportPatch } from '../../../src/app/api/saas/transport-orders/[id]/route';
 import { GET as warehouseGet, POST as warehousePost } from '../../../src/app/api/saas/warehouses/route';
 import { GET as locationGet, POST as locationPost } from '../../../src/app/api/saas/warehouses/[id]/locations/route';
 import { GET as transportGet,POST as transportPost } from '../../../src/app/api/saas/transport-orders/route';
@@ -79,6 +80,20 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await (await transportGet(req(transportPath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect((await transportGet(req(transportPath,'GET',tokens[3]))).status).toBe(403);
     expect(await restricted.transportOrder.count()).toBe(0);
+    const transportRecord=await admin.transportOrder.findFirstOrThrow({where:{organizationId:'log-a'}});
+    const transportContext={params:Promise.resolve({id:transportRecord.id})};
+    const transportMutationPath=transportPath+'/'+transportRecord.id;
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[1],{status:'confirmed',version:0}),transportContext)).status).toBe(403);
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[2],{status:'confirmed',version:0}),transportContext)).status).toBe(404);
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[0],{status:'delivered',version:0}),transportContext)).status).toBe(409);
+    const confirmations=await Promise.all([0,1].map(()=>transportPatch(req(transportMutationPath,'PATCH',tokens[0],{status:'confirmed',version:0}),transportContext)));
+    expect(confirmations.map(response=>response.status).sort()).toEqual([200,409]);
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[0],{status:'planned',version:1}),transportContext)).status).toBe(409);
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[0],{status:'cancelled',version:1}),transportContext)).status).toBe(200);
+    expect((await transportPatch(req(transportMutationPath,'PATCH',tokens[0],{status:'confirmed',version:2}),transportContext)).status).toBe(409);
+    const transportAudit=await admin.transportTransitionEvent.findMany({where:{orderId:transportRecord.id,organizationId:'log-a'},orderBy:{version:'asc'}});
+    expect(transportAudit.map(e=>({version:e.version,actorId:e.actorId,previousStatus:e.previousStatus,newStatus:e.newStatus}))).toEqual([{version:1,actorId:users[0],previousStatus:'draft',newStatus:'confirmed'},{version:2,actorId:users[0],previousStatus:'confirmed',newStatus:'cancelled'}]);
+
     const warehousePath='/api/saas/warehouses',warehouseFixture={code:'cky-01',name:'Entrepôt CI',country:'gn'};
     expect((await warehousePost(req(warehousePath,'POST',tokens[1],warehouseFixture))).status).toBe(403);
     expect((await warehousePost(req(warehousePath,'POST',tokens[0],{...warehouseFixture,organizationId:'log-b'}))).status).toBe(400);
@@ -378,6 +393,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await admin.vehicle.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipment.deleteMany({where:{organizationId:{in:orgs}}});
+    await admin.transportTransitionEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.transportOrder.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.warehouseLocation.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.warehouse.deleteMany({where:{organizationId:{in:orgs}}});
