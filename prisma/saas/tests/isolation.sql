@@ -323,7 +323,7 @@ END $maintenance_check$;
 RESET ROLE;
 DO $transport_check$
 BEGIN
- IF has_table_privilege('gl_tenant','"TransportOrder"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"TransportOrder"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant transport storage exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"TransportOrder"','SELECT') OR NOT has_table_privilege('gl_tenant','"TransportOrder"','INSERT') OR has_table_privilege('gl_tenant','"TransportOrder"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"TransportOrder"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant transport storage exposed'; END IF;
  IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"TransportOrder"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Transport RLS missing'; END IF;
  INSERT INTO "Customer" ("id","organizationId","name") VALUES ('transport-customer-a','a','Transport fixture');
  INSERT INTO "TransportOrder" ("id","organizationId","customerId","eventId","origin","destination","pickupFrom","pickupUntil","deliveryUntil") VALUES ('transport-a','a','transport-customer-a','event-1','Conakry','Kankan','2026-12-08 08:00','2026-12-08 10:00','2026-12-09 18:00');

@@ -2,6 +2,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/saas';
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
+import { transportOrderInput } from './saas-transport-order-input';
 import { vehicleInput } from './saas-vehicle-input';
 import { fuelInput } from './saas-fuel-input';
 import { maintenanceInput } from './saas-maintenance-input';
@@ -522,5 +523,31 @@ export function maintenanceHistory(identity:Identity,id:string){
   if(!request)throw new LogisticsError(404,'Intervention introuvable');
   const events=await tx.maintenanceTransitionEvent.findMany({where:{organizationId:identity.organizationId,requestId:id},orderBy:{version:'desc'},take:100,select:{version:true,actorId:true,previousStatus:true,newStatus:true,createdAt:true}});
   return {request,events};
+ });
+}
+
+async function transportManager<T>(identity:Identity,write:boolean,action:(tx:Prisma.TransactionClient)=>Promise<T>){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ return tenant(identity,write,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  await tx.$queryRaw`SELECT set_config('gl.transport_actor', ${identity.accountId}, true)`;
+  return action(tx);
+ });
+}
+export function listTransportOrders(identity:Identity){
+ return transportManager(identity,false,tx=>tx.transportOrder.findMany({where:{organizationId:identity.organizationId},include:{customer:{select:{name:true}}},orderBy:[{pickupFrom:'asc'},{id:'asc'}],take:100}));
+}
+export function createTransportOrder(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=transportOrderInput.parse(input);
+ const pickupFrom=new Date(data.pickupFrom),pickupUntil=new Date(data.pickupUntil),deliveryUntil=new Date(data.deliveryUntil);
+ return transportManager(identity,true,async tx=>{
+  const customer=await tx.customer.findFirst({where:{organizationId:identity.organizationId,id:data.customerId},select:{id:true}});
+  if(!customer)throw new LogisticsError(404,'Client introuvable');
+  const inserted=await tx.transportOrder.createMany({data:[{...data,pickupFrom,pickupUntil,deliveryUntil,id:randomUUID(),organizationId:identity.organizationId}],skipDuplicates:true});
+  const entry=await tx.transportOrder.findUniqueOrThrow({where:{organizationId_eventId:{organizationId:identity.organizationId,eventId:data.eventId}}});
+  if(entry.customerId!==data.customerId||entry.origin!==data.origin||entry.destination!==data.destination||entry.pickupFrom.getTime()!==pickupFrom.getTime()||entry.pickupUntil.getTime()!==pickupUntil.getTime()||entry.deliveryUntil.getTime()!==deliveryUntil.getTime()||entry.weightKg!==(data.weightKg??null))throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
+  return {entry,created:inserted.count===1};
  });
 }
