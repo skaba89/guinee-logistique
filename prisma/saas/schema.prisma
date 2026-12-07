@@ -107,6 +107,7 @@ model Customer {
   createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   shipments Shipment[]
+  transportOrders TransportOrder[]
   portalAccess CustomerAccess[]
   billingDocuments BillingDocument[]
   @@unique([organizationId, id])
@@ -529,4 +530,23 @@ model MaintenanceTransitionEvent {
  createdAt DateTime @default(dbgenerated("(statement_timestamp() AT TIME ZONE 'UTC'::text)"))
  request MaintenanceRequest @relation(fields: [organizationId, requestId], references: [organizationId, id], onDelete: Restrict)
  @@id([organizationId, requestId, version])
+}
+
+model TransportOrder {
+ id String @id @default(cuid())
+ organizationId String
+ customerId String
+ eventId String
+ origin String
+ destination String
+ pickupFrom DateTime
+ pickupUntil DateTime
+ deliveryUntil DateTime
+ weightKg Int?
+ status String @default("draft")
+ version Int @default(0)
+ createdAt DateTime @default(now())
+ customer Customer @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
+ @@unique([organizationId, eventId])
+ @@index([organizationId, status, pickupFrom])
 }
