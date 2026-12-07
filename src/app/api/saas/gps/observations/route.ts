@@ -19,6 +19,7 @@ export async function POST(request:NextRequest){
   }catch(error){return error instanceof BodyLimitError?json({error:'Requête trop volumineuse'},413):json({error:'Données invalides'},400);}
   try{
    const result=await ingestGpsObservation(match[1],body);
+   if(result==='invalid')return json({error:'Données invalides'},400);
    if(result==='unauthorized')return json({error:'Non authentifié'},401);
    if(result==='accepted')return json({data:{status:result}},201);
    if(result==='duplicate')return json({data:{status:result}},200);
