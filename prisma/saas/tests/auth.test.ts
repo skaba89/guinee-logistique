@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { planTransportTransition,transportTransitionInput } from '../../../src/lib/saas-transport-transition';
 import { warehouseInput,warehouseLocationInput } from '../../../src/lib/saas-warehouse-input';
 import { evaluateMfaVerification } from '../../../src/lib/saas-mfa-verification';
 import { transportOrderInput,transportOrderStatuses,canTransitionTransportOrder } from '../../../src/lib/saas-transport-order-input';
@@ -366,4 +367,14 @@ test('warehouse registry normalizes codes and refuses untrusted tenant fields',(
  const location={warehouseId:'wh-1',code:'zone-a',name:'Zone A',kind:'storage'};
  expect(warehouseLocationInput.parse(location).code).toBe('ZONE-A');
  for(const invalid of [{warehouseId:'../wh'},{kind:'unknown'},{organizationId:'foreign'},{quantity:500},{code:'a/b'}])expect(warehouseLocationInput.safeParse({...location,...invalid}).success).toBe(false);
+});
+
+test('transport transition planning rejects stale versions, invalid states and injected fields',()=>{
+ expect(planTransportTransition({status:'draft',version:0},{status:'confirmed',version:0})).toEqual({status:'accepted',previousStatus:'draft',nextStatus:'confirmed',previousVersion:0,nextVersion:1});
+ expect(planTransportTransition({status:'confirmed',version:1},{status:'planned',version:0})).toEqual({status:'conflict'});
+ expect(planTransportTransition({status:'draft',version:0},{status:'delivered',version:0})).toEqual({status:'forbidden_transition'});
+ expect(planTransportTransition({status:'delivered',version:4},{status:'draft',version:4})).toEqual({status:'forbidden_transition'});
+ expect(planTransportTransition({status:'unknown',version:0},{status:'confirmed',version:0})).toEqual({status:'invalid_current'});
+ expect(planTransportTransition({status:'draft',version:2147483647},{status:'confirmed',version:0})).toEqual({status:'invalid_current'});
+ for(const invalid of [{version:-1},{version:1.5},{version:2147483647},{status:'unknown'},{organizationId:'foreign'},{actorId:'forged'}])expect(transportTransitionInput.safeParse({version:0,status:'confirmed',...invalid}).success).toBe(false);
 });
