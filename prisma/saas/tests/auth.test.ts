@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { warehouseInput,warehouseLocationInput } from '../../../src/lib/saas-warehouse-input';
 import { evaluateMfaVerification } from '../../../src/lib/saas-mfa-verification';
 import { transportOrderInput,transportOrderStatuses,canTransitionTransportOrder } from '../../../src/lib/saas-transport-order-input';
 import { boundedJson, BodyLimitError } from '../../../src/lib/saas-bounded-json';
@@ -356,4 +357,13 @@ test('MFA verification fails closed for invalid, expired, exhausted and replayed
  expect(evaluateMfaVerification(record,secret,{...input,code:'abcdef'},now)).toEqual({status:'invalid'});
  expect(evaluateMfaVerification(record,secret,{...input,code:'000000'},now)).toEqual({status:'invalid_code'});
  expect(evaluateMfaVerification({...record,lastAcceptedCounter:BigInt(1)},secret,input,now)).toEqual({status:'invalid_code'});
+});
+
+test('warehouse registry normalizes codes and refuses untrusted tenant fields',()=>{
+ const fixture={code:' cky-01 ',name:' Entrepôt Conakry ',country:'gn'};
+ expect(warehouseInput.parse(fixture)).toEqual({code:'CKY-01',name:'Entrepôt Conakry',country:'GN'});
+ for(const invalid of [{code:'../warehouse'},{code:' '},{code:'A'.repeat(33)},{name:' '},{country:'GIN'},{organizationId:'foreign'},{active:false}])expect(warehouseInput.safeParse({...fixture,...invalid}).success).toBe(false);
+ const location={warehouseId:'wh-1',code:'zone-a',name:'Zone A',kind:'storage'};
+ expect(warehouseLocationInput.parse(location).code).toBe('ZONE-A');
+ for(const invalid of [{warehouseId:'../wh'},{kind:'unknown'},{organizationId:'foreign'},{quantity:500},{code:'a/b'}])expect(warehouseLocationInput.safeParse({...location,...invalid}).success).toBe(false);
 });
