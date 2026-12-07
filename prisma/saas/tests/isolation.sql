@@ -318,6 +318,6 @@ BEGIN
  END;
  UPDATE "MaintenanceRequest" SET "status"='completed',"version"=2 WHERE id='maint-a';
  IF (SELECT count(*) FROM "MaintenanceTransitionEvent" WHERE "organizationId"='a' AND "requestId"='maint-a')<>2 THEN RAISE EXCEPTION 'Missing maintenance audit'; END IF;
- IF has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Audit exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','SELECT') OR has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Audit exposed'; END IF;
 END $maintenance_check$;
 ROLLBACK;

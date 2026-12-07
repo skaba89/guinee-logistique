@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as maintenanceHistoryGet } from '../../../src/app/api/saas/maintenance/[id]/history/route';
 import { PATCH as maintenancePatch } from '../../../src/app/api/saas/maintenance/[id]/route';
 import { GET as maintenanceGet, POST as maintenancePost } from '../../../src/app/api/saas/maintenance/route';
 import { GET as fuelGet, POST as fuelPost } from '../../../src/app/api/saas/fuel/route';
@@ -295,7 +296,14 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
       {version:1,actorId:users[0],previousStatus:'planned',newStatus:'in_progress'},
       {version:2,actorId:users[0],previousStatus:'in_progress',newStatus:'completed'}
     ]);
-    await expect((async()=>{await restricted.maintenanceTransitionEvent.findMany();})()).rejects.toThrow();
+    expect(await restricted.maintenanceTransitionEvent.findMany()).toEqual([]);
+    const historyPath=transitionPath+'/history';
+    const maintenanceHistoryResponse=await maintenanceHistoryGet(req(historyPath,'GET',tokens[0]),maintenanceContext);
+    expect(maintenanceHistoryResponse.status).toBe(200);
+    expect((await maintenanceHistoryResponse.json()).data.events.map((e:{version:number})=>e.version)).toEqual([2,1]);
+    expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[1]),maintenanceContext)).status).toBe(403);
+    expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[2]),maintenanceContext)).status).toBe(404);
+    expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[3]),maintenanceContext)).status).toBe(403);
 
 
     // Seed above the former 100-row UI limit; the second tenant must not leak.
