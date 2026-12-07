@@ -515,3 +515,12 @@ export function transitionMaintenanceRequest(identity:Identity,id:string,input:u
   return {id,status:plan.nextStatus,version:plan.nextVersion};
  });
 }
+
+export function maintenanceHistory(identity:Identity,id:string){
+ return maintenanceManager(identity,false,async tx=>{
+  const request=await tx.maintenanceRequest.findFirst({where:{id,organizationId:identity.organizationId},select:{id:true,summary:true,version:true,status:true,vehicle:{select:{registration:true}}}});
+  if(!request)throw new LogisticsError(404,'Intervention introuvable');
+  const events=await tx.maintenanceTransitionEvent.findMany({where:{organizationId:identity.organizationId,requestId:id},orderBy:{version:'desc'},take:100,select:{version:true,actorId:true,previousStatus:true,newStatus:true,createdAt:true}});
+  return {request,events};
+ });
+}
