@@ -290,6 +290,13 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[0],{status:'completed',version:1}),maintenanceContext)).status).toBe(200);
     expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[0],{status:'planned',version:2}),maintenanceContext)).status).toBe(409);
     expect(await admin.maintenanceRequest.findUnique({where:{id:maintenanceRecord.id}})).toMatchObject({status:'completed',version:2});
+    const audit=await admin.maintenanceTransitionEvent.findMany({where:{organizationId:'log-a',requestId:maintenanceRecord.id},orderBy:{version:'asc'}});
+    expect(audit.map(e=>({version:e.version,actorId:e.actorId,previousStatus:e.previousStatus,newStatus:e.newStatus}))).toEqual([
+      {version:1,actorId:users[0],previousStatus:'planned',newStatus:'in_progress'},
+      {version:2,actorId:users[0],previousStatus:'in_progress',newStatus:'completed'}
+    ]);
+    await expect((async()=>{await restricted.maintenanceTransitionEvent.findMany();})()).rejects.toThrow();
+
 
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
@@ -304,6 +311,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await expect(listCustomers(identity)).rejects.toThrow('Accès refusé');
     await expect(operationalOverview(identity)).rejects.toThrow('Accès refusé');
   } finally {
+    await admin.maintenanceTransitionEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.maintenanceRequest.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.fuelEntry.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.fleetAssignment.deleteMany({where:{organizationId:{in:orgs}}});
