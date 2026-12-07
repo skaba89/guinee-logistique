@@ -276,7 +276,7 @@ END $fuel_check$;
 RESET ROLE;
 DO $maintenance_check$
 BEGIN
- IF NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','SELECT') OR NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','INSERT') OR has_table_privilege('gl_tenant','"MaintenanceRequest"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant maintenance exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','SELECT') OR NOT has_table_privilege('gl_tenant','"MaintenanceRequest"','INSERT') OR has_table_privilege('gl_tenant','"MaintenanceRequest"','UPDATE,DELETE') OR NOT has_column_privilege('gl_tenant','"MaintenanceRequest"','status','UPDATE') OR has_column_privilege('gl_tenant','"MaintenanceRequest"','summary','UPDATE') OR has_table_privilege('gl_auth','"MaintenanceRequest"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant maintenance exposed'; END IF;
  IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"MaintenanceRequest"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Maintenance RLS missing'; END IF;
  INSERT INTO "MaintenanceRequest" ("id","organizationId","vehicleId","eventId","category","summary","scheduledAt","dueOdometerKm") VALUES ('maint-a','a','vehicle-a','maint-001','preventive','Fixture',CURRENT_TIMESTAMP,130000);
  BEGIN
@@ -304,5 +304,17 @@ BEGIN
  RAISE EXCEPTION 'Excessive maintenance schedule accepted';
  EXCEPTION WHEN check_violation THEN NULL;
  END;
+ BEGIN
+ UPDATE "MaintenanceRequest" SET "status"='completed',"version"=1 WHERE id='maint-a';
+ RAISE EXCEPTION 'Invalid direct maintenance transition accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ UPDATE "MaintenanceRequest" SET "status"='in_progress',"version"=1 WHERE id='maint-a';
+ BEGIN
+ UPDATE "MaintenanceRequest" SET "status"='completed' WHERE id='maint-a';
+ RAISE EXCEPTION 'Unversioned maintenance transition accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ UPDATE "MaintenanceRequest" SET "status"='completed',"version"=2 WHERE id='maint-a';
 END $maintenance_check$;
 ROLLBACK;

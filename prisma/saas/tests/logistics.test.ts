@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { PATCH as maintenancePatch } from '../../../src/app/api/saas/maintenance/[id]/route';
 import { GET as maintenanceGet, POST as maintenancePost } from '../../../src/app/api/saas/maintenance/route';
 import { GET as fuelGet, POST as fuelPost } from '../../../src/app/api/saas/fuel/route';
 import { GET as positionGet } from '../../../src/app/api/saas/vehicles/[id]/position/route';
@@ -272,6 +273,19 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await maintenanceGet(req(maintenancePath,'GET',tokens[3]))).status).toBe(403);
     expect((await (await maintenanceGet(req(maintenancePath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect(await restricted.maintenanceRequest.count()).toBe(0);
+    const maintenanceRecord=await admin.maintenanceRequest.findFirstOrThrow({where:{vehicleId:vehicle.id}});
+    const maintenanceContext={params:Promise.resolve({id:maintenanceRecord.id})};
+    const transitionPath=maintenancePath+'/'+maintenanceRecord.id;
+    const transition={status:'in_progress',version:0};
+    expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[1],transition),maintenanceContext)).status).toBe(403);
+    expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[2],transition),maintenanceContext)).status).toBe(404);
+    expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[0],{status:'completed',version:0}),maintenanceContext)).status).toBe(409);
+    const maintenanceTransitions=await Promise.all([0,1].map(()=>maintenancePatch(req(transitionPath,'PATCH',tokens[0],transition),maintenanceContext)));
+    expect(maintenanceTransitions.map(response=>response.status).sort()).toEqual([200,409]);
+    expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[0],{status:'completed',version:1}),maintenanceContext)).status).toBe(200);
+    expect((await maintenancePatch(req(transitionPath,'PATCH',tokens[0],{status:'planned',version:2}),maintenanceContext)).status).toBe(409);
+    expect(await admin.maintenanceRequest.findUnique({where:{id:maintenanceRecord.id}})).toMatchObject({status:'completed',version:2});
+
     // Seed above the former 100-row UI limit; the second tenant must not leak.
     await admin.shipment.createMany({data:Array.from({length:101},(_,i)=>({organizationId:'log-a',customerId:aid,origin:'A',destination:'B',trackingNumber:'overview-a-'+i,status:'in_transit' as const}))});
     await admin.shipment.create({data:{organizationId:'log-b',customerId:bid,origin:'B',destination:'C',trackingNumber:'overview-b',status:'delivered'}});

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { vehicleInput } from './saas-vehicle-input';
 import { fuelInput } from './saas-fuel-input';
 import { maintenanceInput } from './saas-maintenance-input';
+import { maintenanceTransitionInput,planMaintenanceTransition } from './saas-maintenance-transition';
 import { gpsPositionView } from './saas-gps-view';
 import { assignmentInput } from './saas-assignment-input';
 import { newGpsDeviceToken } from './saas-gps-device-token';
@@ -498,5 +499,19 @@ export function createMaintenanceRequest(identity:Identity,input:unknown){
   const entry=await tx.maintenanceRequest.findUniqueOrThrow({where:{organizationId_vehicleId_eventId:{organizationId:identity.organizationId,vehicleId:data.vehicleId,eventId:data.eventId}}});
   if(entry.category!==data.category||entry.summary!==data.summary||entry.scheduledAt.getTime()!==scheduledAt.getTime()||entry.dueOdometerKm!==(data.dueOdometerKm??null))throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
   return {entry,created:inserted.count===1};
+ });
+}
+
+export function transitionMaintenanceRequest(identity:Identity,id:string,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=maintenanceTransitionInput.parse(input);
+ return maintenanceManager(identity,true,async tx=>{
+  const current=await tx.maintenanceRequest.findFirst({where:{id,organizationId:identity.organizationId}});
+  if(!current)throw new LogisticsError(404,'Intervention introuvable');
+  const plan=planMaintenanceTransition(current,data);
+  if(plan.status!=='accepted')throw new LogisticsError(409,'Version ou transition incompatible');
+  const updated=await tx.maintenanceRequest.updateMany({where:{id,organizationId:identity.organizationId,version:plan.previousVersion,status:plan.previousStatus},data:{status:plan.nextStatus,version:plan.nextVersion}});
+  if(updated.count!==1)throw new LogisticsError(409,'Intervention modifiée simultanément');
+  return {id,status:plan.nextStatus,version:plan.nextVersion};
  });
 }
