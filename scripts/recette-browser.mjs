@@ -196,6 +196,11 @@ try {
   assert.equal((await patchMaintenance({status:'completed',version:1})).status,200);
   await page('/saas/maintenance','Maintenance de flotte','22-maintenance-terminee');
   assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).some(r=>r.innerText.includes("Vidange recette CI")&&r.innerText.includes("Terminée")&&r.innerText.includes("État final")&&!r.querySelector("select"))'),true);
+  const maintenanceHistoryPath='/saas/maintenance/'+encodeURIComponent(maintenanceId)+'/history';
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody a")).some(a=>a.textContent==="Journal"&&a.getAttribute("href")?.endsWith("/history"))'),true);
+  await page(maintenanceHistoryPath,'Journal de maintenance','23-maintenance-journal');
+  assert.equal(await evaluate('document.body.innerText.includes("En cours → Terminée")&&document.body.innerText.includes("Planifiée → En cours")'),true);
+  assert.equal(await evaluate('document.querySelectorAll("ol li").length'),2);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -211,6 +216,7 @@ try {
   await page('/saas/assignments','Accès refusé');
   await page('/saas/fuel','Accès refusé');
   await page('/saas/maintenance','Accès refusé');
+  await page(maintenanceHistoryPath,'Accès refusé');
   await page(positionPath,'Accès refusé');
   await session('recipe-driver@example.invalid');
   await cdp('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
