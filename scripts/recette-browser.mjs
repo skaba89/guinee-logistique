@@ -173,7 +173,10 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   const maintenanceFixture={vehicleId:vehicle.id,eventId:'ci-browser-maint-001',category:'preventive',summary:'Vidange recette CI',scheduledAt:new Date(Date.now()+86400000).toISOString(),dueOdometerKm:130000};
   const maintenanceRequest=body=>fetch(base+'/api/saas/maintenance',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
-  assert.equal((await maintenanceRequest(maintenanceFixture)).status,201);
+  const maintenanceCreated=await maintenanceRequest(maintenanceFixture);
+  assert.equal(maintenanceCreated.status,201);
+  const maintenanceId=(await maintenanceCreated.json()).data.id;
+  assert.ok(maintenanceId);
   assert.equal((await maintenanceRequest(maintenanceFixture)).status,200);
   assert.equal((await maintenanceRequest({...maintenanceFixture,summary:'Divergence CI'})).status,409);
   await page('/saas/maintenance','Maintenance de flotte','19-maintenance');
@@ -183,6 +186,16 @@ try {
   await page('/saas/maintenance','Maintenance de flotte','20-maintenance-mobile');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
   await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  const patchMaintenance=body=>fetch(base+'/api/saas/maintenance/'+encodeURIComponent(maintenanceId),{method:'PATCH',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  assert.equal(await evaluate('!!document.querySelector("select[id^=maintenance-status-]")'),true);
+  assert.equal((await patchMaintenance({status:'completed',version:0})).status,409);
+  assert.equal((await patchMaintenance({status:'in_progress',version:0})).status,200);
+  assert.equal((await patchMaintenance({status:'cancelled',version:0})).status,409);
+  await page('/saas/maintenance','Maintenance de flotte','21-maintenance-en-cours');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).some(r=>r.innerText.includes("Vidange recette CI")&&r.innerText.includes("En cours"))'),true);
+  assert.equal((await patchMaintenance({status:'completed',version:1})).status,200);
+  await page('/saas/maintenance','Maintenance de flotte','22-maintenance-terminee');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).some(r=>r.innerText.includes("Vidange recette CI")&&r.innerText.includes("Terminée")&&r.innerText.includes("État final")&&!r.querySelector("select"))'),true);
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
