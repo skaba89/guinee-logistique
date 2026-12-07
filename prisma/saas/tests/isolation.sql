@@ -349,4 +349,37 @@ BEGIN
  END;
  IF NOT EXISTS (SELECT FROM "TransportOrder" WHERE id='transport-a' AND status='draft' AND version=0) THEN RAISE EXCEPTION 'Invalid transport initial state'; END IF;
 END $transport_check$;
+RESET ROLE;
+DO $warehouse_check$
+BEGIN
+ IF has_table_privilege('gl_tenant','"Warehouse"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"Warehouse"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_tenant','"WarehouseLocation"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"WarehouseLocation"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant warehouse storage exposed'; END IF;
+ IF (SELECT count(*) FROM pg_class WHERE oid IN ('"Warehouse"'::regclass,'"WarehouseLocation"'::regclass) AND relrowsecurity AND relforcerowsecurity)<>2 THEN RAISE EXCEPTION 'Warehouse RLS missing'; END IF;
+ INSERT INTO "Warehouse" ("id","organizationId","code","name","country") VALUES ('warehouse-a','a','CKY-01','Fixture A','GN'),('warehouse-b','b','CKY-01','Fixture B','GN');
+ INSERT INTO "WarehouseLocation" ("id","organizationId","warehouseId","code","name","kind") VALUES ('location-a','a','warehouse-a','STK-01','Storage','storage');
+ BEGIN
+ INSERT INTO "WarehouseLocation" ("id","organizationId","warehouseId","code","name","kind") VALUES ('location-cross','b','warehouse-a','STK-02','Storage','storage');
+ RAISE EXCEPTION 'Cross-tenant warehouse location accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "Warehouse" ("id","organizationId","code","name","country") VALUES ('warehouse-dup','a','CKY-01','Duplicate','GN');
+ RAISE EXCEPTION 'Duplicate warehouse code accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "WarehouseLocation" ("id","organizationId","warehouseId","code","name","kind") VALUES ('location-dup','a','warehouse-a','STK-01','Duplicate','storage');
+ RAISE EXCEPTION 'Duplicate location accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "WarehouseLocation" SET kind='unknown' WHERE id='location-a';
+ RAISE EXCEPTION 'Unknown location type accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "Warehouse" SET code='lowercase' WHERE id='warehouse-a';
+ RAISE EXCEPTION 'Non-normalized warehouse code accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $warehouse_check$;
 ROLLBACK;
