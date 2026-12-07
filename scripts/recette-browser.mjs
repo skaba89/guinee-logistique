@@ -105,7 +105,7 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
   const adminToken = await session('ci-admin@example.invalid');
   await page('/saas', 'Bienvenue', '02-administration');
-  await expectNavigation(['/saas','/saas/logistics','/saas/fleet','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
+  await expectNavigation(['/saas','/saas/logistics','/saas/fleet','/saas/transport-orders','/saas/activity','/saas/billing','/saas/commercial','/saas/members']);
   assert.equal(await evaluate('document.querySelector("#overview-title")?.textContent'), 'Control Tower');
   assert.equal(await evaluate('document.querySelector("#geography-title")?.textContent'), 'Carte opérationnelle');
   assert.equal(await evaluate('!!document.querySelector("iframe[src*=openstreetmap]")'), false, 'External map must not load before opt-in');
@@ -201,6 +201,21 @@ try {
   await page(maintenanceHistoryPath,'Journal de maintenance','23-maintenance-journal');
   assert.equal(await evaluate('document.body.innerText.includes("En cours → Terminée")&&document.body.innerText.includes("Planifiée → En cours")'),true);
   assert.equal(await evaluate('document.querySelectorAll("ol li").length'),2);
+  const tmsCustomerResponse=await fetch(base+'/api/saas/customers',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify({name:'Client TMS recette'}),signal:AbortSignal.timeout(15000)});
+  assert.equal(tmsCustomerResponse.status,201);
+  const tmsCustomer=(await tmsCustomerResponse.json()).data;
+  const tmsFixture={customerId:tmsCustomer.id,eventId:'ci-browser-tms-001',origin:'Conakry',destination:'Kankan',pickupFrom:'2026-12-08T08:00:00Z',pickupUntil:'2026-12-08T10:00:00Z',deliveryUntil:'2026-12-09T18:00:00Z',weightKg:12000};
+  const tmsRequest=body=>fetch(base+'/api/saas/transport-orders',{method:'POST',headers:{Origin:'https://rec.example.invalid','Content-Type':'application/json',Cookie:'gl_session='+adminToken},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  assert.equal((await tmsRequest(tmsFixture)).status,201);
+  assert.equal((await tmsRequest(tmsFixture)).status,200);
+  assert.equal((await tmsRequest({...tmsFixture,weightKg:13000})).status,409);
+  await page('/saas/transport-orders','Ordres de transport','24-tms');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("tbody tr")).filter(r=>r.innerText.includes("Client TMS recette")&&r.innerText.includes("Kankan")&&r.innerText.includes("12000 kg")&&r.innerText.includes("Brouillon")).length'),1);
+  assert.equal(await evaluate('!!document.querySelector("select[name=customerId]")'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await page('/saas/transport-orders','Ordres de transport','25-tms-mobile');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await page('/saas/members', 'Membres', '03-membres');
   await page('/saas/logistics', 'Clients et expéditions', '04-logistique');
   await page('/saas/billing', 'Gestion commerciale', '05-facturation');
@@ -216,6 +231,7 @@ try {
   await page('/saas/assignments','Accès refusé');
   await page('/saas/fuel','Accès refusé');
   await page('/saas/maintenance','Accès refusé');
+  await page('/saas/transport-orders','Accès refusé');
   await page(maintenanceHistoryPath,'Accès refusé');
   await page(positionPath,'Accès refusé');
   await session('recipe-driver@example.invalid');
