@@ -1,5 +1,7 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as warehouseGet, POST as warehousePost } from '../../../src/app/api/saas/warehouses/route';
+import { GET as locationGet, POST as locationPost } from '../../../src/app/api/saas/warehouses/[id]/locations/route';
 import { GET as transportGet,POST as transportPost } from '../../../src/app/api/saas/transport-orders/route';
 import { GET as maintenanceHistoryGet } from '../../../src/app/api/saas/maintenance/[id]/history/route';
 import { PATCH as maintenancePatch } from '../../../src/app/api/saas/maintenance/[id]/route';
@@ -77,6 +79,27 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await (await transportGet(req(transportPath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect((await transportGet(req(transportPath,'GET',tokens[3]))).status).toBe(403);
     expect(await restricted.transportOrder.count()).toBe(0);
+    const warehousePath='/api/saas/warehouses',warehouseFixture={code:'cky-01',name:'Entrepôt CI',country:'gn'};
+    expect((await warehousePost(req(warehousePath,'POST',tokens[1],warehouseFixture))).status).toBe(403);
+    expect((await warehousePost(req(warehousePath,'POST',tokens[0],{...warehouseFixture,organizationId:'log-b'}))).status).toBe(400);
+    const warehouseResponse=await warehousePost(req(warehousePath,'POST',tokens[0],warehouseFixture));
+    expect(warehouseResponse.status).toBe(201);
+    const warehouseId=(await warehouseResponse.json()).data.id;
+    expect((await warehousePost(req(warehousePath,'POST',tokens[0],warehouseFixture))).status).toBe(409);
+    expect((await (await warehouseGet(req(warehousePath,'GET',tokens[2]))).json()).data).toEqual([]);
+    expect((await warehouseGet(req(warehousePath,'GET',tokens[3]))).status).toBe(403);
+    const locationPath=warehousePath+'/'+warehouseId+'/locations',warehouseContext={params:Promise.resolve({id:warehouseId})};
+    const locationFixture={code:'stk-01',name:'Stockage CI',kind:'storage'};
+    expect((await locationPost(req(locationPath,'POST',tokens[2],locationFixture),warehouseContext)).status).toBe(404);
+    expect((await locationPost(req(locationPath,'POST',tokens[0],{...locationFixture,warehouseId}),warehouseContext)).status).toBe(400);
+    expect((await locationPost(req(locationPath,'POST',tokens[0],locationFixture),warehouseContext)).status).toBe(201);
+    expect((await locationPost(req(locationPath,'POST',tokens[0],locationFixture),warehouseContext)).status).toBe(409);
+    const locationResponse=await locationGet(req(locationPath,'GET',tokens[0]),warehouseContext);
+    expect(locationResponse.status).toBe(200);
+    expect((await locationResponse.json()).data[0]).toMatchObject({code:'STK-01',kind:'storage'});
+    expect((await locationGet(req(locationPath,'GET',tokens[2]),warehouseContext)).status).toBe(404);
+    expect(await restricted.warehouse.count()).toBe(0);
+    expect(await restricted.warehouseLocation.count()).toBe(0);
     const viewer=await customerGet(req(customers,'GET',tokens[1]));
     expect((await viewer.json()).data.map((c:{id:string})=>c.id)).toEqual([aid]);
     expect((await shipmentPost(req(shipments,'POST',tokens[0],{customerId:bid,origin:'Conakry',destination:'Kankan'}))).status).toBe(404);
@@ -352,6 +375,8 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipment.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.transportOrder.deleteMany({where:{organizationId:{in:orgs}}});
+    await admin.warehouseLocation.deleteMany({where:{organizationId:{in:orgs}}});
+    await admin.warehouse.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.customer.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.session.deleteMany({where:{accountId:{in:users}}});
     await admin.membership.deleteMany({where:{organizationId:{in:orgs}}});

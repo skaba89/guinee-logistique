@@ -352,7 +352,7 @@ END $transport_check$;
 RESET ROLE;
 DO $warehouse_check$
 BEGIN
- IF has_table_privilege('gl_tenant','"Warehouse"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"Warehouse"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_tenant','"WarehouseLocation"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"WarehouseLocation"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant warehouse storage exposed'; END IF;
+ IF NOT has_table_privilege('gl_tenant','"Warehouse"','SELECT') OR NOT has_table_privilege('gl_tenant','"Warehouse"','INSERT') OR has_table_privilege('gl_tenant','"Warehouse"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"Warehouse"','SELECT,INSERT,UPDATE,DELETE') OR NOT has_table_privilege('gl_tenant','"WarehouseLocation"','SELECT') OR NOT has_table_privilege('gl_tenant','"WarehouseLocation"','INSERT') OR has_table_privilege('gl_tenant','"WarehouseLocation"','UPDATE,DELETE') OR has_table_privilege('gl_auth','"WarehouseLocation"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant warehouse storage exposed'; END IF;
  IF (SELECT count(*) FROM pg_class WHERE oid IN ('"Warehouse"'::regclass,'"WarehouseLocation"'::regclass) AND relrowsecurity AND relforcerowsecurity)<>2 THEN RAISE EXCEPTION 'Warehouse RLS missing'; END IF;
  INSERT INTO "Warehouse" ("id","organizationId","code","name","country") VALUES ('warehouse-a','a','CKY-01','Fixture A','GN'),('warehouse-b','b','CKY-01','Fixture B','GN');
  INSERT INTO "WarehouseLocation" ("id","organizationId","warehouseId","code","name","kind") VALUES ('location-a','a','warehouse-a','STK-01','Storage','storage');

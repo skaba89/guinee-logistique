@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/
 import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { transportOrderInput } from './saas-transport-order-input';
+import { warehouseInput,warehouseLocationInput } from './saas-warehouse-input';
 import { vehicleInput } from './saas-vehicle-input';
 import { fuelInput } from './saas-fuel-input';
 import { maintenanceInput } from './saas-maintenance-input';
@@ -549,5 +550,41 @@ export function createTransportOrder(identity:Identity,input:unknown){
   const entry=await tx.transportOrder.findUniqueOrThrow({where:{organizationId_eventId:{organizationId:identity.organizationId,eventId:data.eventId}}});
   if(entry.customerId!==data.customerId||entry.origin!==data.origin||entry.destination!==data.destination||entry.pickupFrom.getTime()!==pickupFrom.getTime()||entry.pickupUntil.getTime()!==pickupUntil.getTime()||entry.deliveryUntil.getTime()!==deliveryUntil.getTime()||entry.weightKg!==(data.weightKg??null))throw new LogisticsError(409,'Identifiant événement déjà utilisé avec des données différentes');
   return {entry,created:inserted.count===1};
+ });
+}
+
+async function warehouseManager<T>(identity:Identity,write:boolean,action:(tx:Prisma.TransactionClient)=>Promise<T>){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ return tenant(identity,write,async tx=>{
+  const membership=await tx.membership.findUnique({where:{organizationId_accountId:{organizationId:identity.organizationId,accountId:identity.accountId}}});
+  if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
+  await tx.$queryRaw`SELECT set_config('gl.warehouse_actor', ${identity.accountId}, true)`;
+  return action(tx);
+ });
+}
+export function listWarehouses(identity:Identity){
+ return warehouseManager(identity,false,tx=>tx.warehouse.findMany({where:{organizationId:identity.organizationId},orderBy:[{code:'asc'},{id:'asc'}],take:100}));
+}
+export function createWarehouse(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=warehouseInput.parse(input);
+ return warehouseManager(identity,true,async tx=>{
+  try{return await tx.warehouse.create({data:{...data,organizationId:identity.organizationId}});}
+  catch(error){if(error&&typeof error==='object'&&'code' in error&&error.code==='P2002')throw new LogisticsError(409,'Code entrepôt déjà utilisé');throw error;}
+ });
+}
+export function listWarehouseLocations(identity:Identity,warehouseId:string){
+ return warehouseManager(identity,false,async tx=>{
+  if(!await tx.warehouse.findFirst({where:{id:warehouseId,organizationId:identity.organizationId},select:{id:true}}))throw new LogisticsError(404,'Entrepôt introuvable');
+  return tx.warehouseLocation.findMany({where:{warehouseId,organizationId:identity.organizationId},orderBy:[{code:'asc'},{id:'asc'}],take:100});
+ });
+}
+export function createWarehouseLocation(identity:Identity,warehouseId:string,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ const data=warehouseLocationInput.omit({warehouseId:true}).parse(input);
+ return warehouseManager(identity,true,async tx=>{
+  if(!await tx.warehouse.findFirst({where:{id:warehouseId,organizationId:identity.organizationId},select:{id:true}}))throw new LogisticsError(404,'Entrepôt introuvable');
+  try{return await tx.warehouseLocation.create({data:{...data,warehouseId,organizationId:identity.organizationId}});}
+  catch(error){if(error&&typeof error==='object'&&'code' in error&&error.code==='P2002')throw new LogisticsError(409,'Code emplacement déjà utilisé');throw error;}
  });
 }
