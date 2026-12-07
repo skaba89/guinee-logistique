@@ -11,7 +11,7 @@ const routes = [
   '/billing/:id/pdf', '/billing/payments/:id/reconcile', '/mobile-payments',
   '/mobile-payments/:id',
   '/vehicles', '/vehicles/:id', '/vehicles/:id/devices', '/vehicles/:id/devices/:id/revoke', '/drivers',
-  '/assignments', '/gps/observations', '/vehicles/:id/position', '/fuel', '/maintenance', '/maintenance/:id',
+  '/assignments', '/gps/observations', '/vehicles/:id/position', '/fuel', '/maintenance', '/maintenance/:id', '/maintenance/:id/history', '/transport-orders',
 ].map(route => ({route, pattern: new RegExp('^/api/saas' + route.replace(/:id/g, '[^/]+') + '$')}));
 
 export async function observeSaas(request: Request, action: () => Promise<Response>): Promise<Response> {
