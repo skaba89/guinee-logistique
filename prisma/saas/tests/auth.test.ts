@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { transportOrderInput,transportOrderStatuses,canTransitionTransportOrder } from '../../../src/lib/saas-transport-order-input';
 import { boundedJson, BodyLimitError } from '../../../src/lib/saas-bounded-json';
 import { maintenanceTransitionInput,planMaintenanceTransition } from '../../../src/lib/saas-maintenance-transition';
 import { canTransitionMaintenance,maintenanceStatuses,maintenanceDue } from '../../../src/lib/saas-maintenance-lifecycle';
@@ -332,4 +333,14 @@ test('bounded JSON counts UTF-8 bytes and handles split multibyte sequences',asy
  expect(await boundedJson(request,payload.length)).toEqual({data:'é'});
  const invalid=new Request('https://fixture.invalid',{method:'POST',body:Uint8Array.of(0xff)});
  await expect(boundedJson(invalid,4096)).rejects.toThrow();
+});
+
+test('transport order validates chronological windows and refuses client tenant fields',()=>{
+ const fixture={customerId:'customer-1',eventId:'tms-001',origin:' Conakry ',destination:'Kankan',pickupFrom:'2026-12-08T08:00:00Z',pickupUntil:'2026-12-08T10:00:00Z',deliveryUntil:'2026-12-09T18:00:00Z',weightKg:12000};
+ expect(transportOrderInput.parse(fixture).origin).toBe('Conakry');
+ for(const invalid of [{organizationId:'foreign'},{actorId:'forged'},{status:'delivered'},{weightKg:-1},{weightKg:0},{weightKg:1.5},{origin:' '},{customerId:'../customer'},{pickupUntil:'2026-12-08T07:00:00Z'},{deliveryUntil:'2026-12-08T09:00:00Z'},{deliveryUntil:'2027-12-08T09:00:00Z'}])expect(transportOrderInput.safeParse({...fixture,...invalid}).success).toBe(false);
+});
+test('transport order lifecycle permits only explicit transitions',()=>{
+ const allowed=new Set(['draft:confirmed','draft:cancelled','confirmed:planned','confirmed:cancelled','planned:in_progress','planned:cancelled','in_progress:delivered']);
+ for(const from of transportOrderStatuses)for(const to of transportOrderStatuses)expect(canTransitionTransportOrder(from,to)).toBe(allowed.has(from+':'+to));
 });
