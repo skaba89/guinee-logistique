@@ -320,4 +320,33 @@ BEGIN
  IF (SELECT count(*) FROM "MaintenanceTransitionEvent" WHERE "organizationId"='a' AND "requestId"='maint-a')<>2 THEN RAISE EXCEPTION 'Missing maintenance audit'; END IF;
  IF NOT has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','SELECT') OR has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Audit exposed'; END IF;
 END $maintenance_check$;
+RESET ROLE;
+DO $transport_check$
+BEGIN
+ IF has_table_privilege('gl_tenant','"TransportOrder"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"TransportOrder"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant transport storage exposed'; END IF;
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"TransportOrder"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Transport RLS missing'; END IF;
+ INSERT INTO "Customer" ("id","organizationId","name") VALUES ('transport-customer-a','a','Transport fixture');
+ INSERT INTO "TransportOrder" ("id","organizationId","customerId","eventId","origin","destination","pickupFrom","pickupUntil","deliveryUntil") VALUES ('transport-a','a','transport-customer-a','event-1','Conakry','Kankan','2026-12-08 08:00','2026-12-08 10:00','2026-12-09 18:00');
+ BEGIN
+ INSERT INTO "TransportOrder" ("id","organizationId","customerId","eventId","origin","destination","pickupFrom","pickupUntil","deliveryUntil") SELECT 'transport-cross','b',"customerId",'event-2',"origin","destination","pickupFrom","pickupUntil","deliveryUntil" FROM "TransportOrder" WHERE id='transport-a';
+ RAISE EXCEPTION 'Cross-tenant customer accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "TransportOrder" ("id","organizationId","customerId","eventId","origin","destination","pickupFrom","pickupUntil","deliveryUntil") SELECT 'transport-duplicate',"organizationId","customerId","eventId","origin","destination","pickupFrom","pickupUntil","deliveryUntil" FROM "TransportOrder" WHERE id='transport-a';
+ RAISE EXCEPTION 'Duplicate transport event accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "TransportOrder" SET "deliveryUntil"="pickupFrom"-INTERVAL '1 hour' WHERE id='transport-a';
+ RAISE EXCEPTION 'Invalid transport window accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "TransportOrder" SET "weightKg"=0 WHERE id='transport-a';
+ RAISE EXCEPTION 'Invalid transport weight accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ IF NOT EXISTS (SELECT FROM "TransportOrder" WHERE id='transport-a' AND status='draft' AND version=0) THEN RAISE EXCEPTION 'Invalid transport initial state'; END IF;
+END $transport_check$;
 ROLLBACK;
