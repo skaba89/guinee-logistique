@@ -348,6 +348,23 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
  IF NOT EXISTS (SELECT FROM "TransportOrder" WHERE id='transport-a' AND status='draft' AND version=0) THEN RAISE EXCEPTION 'Invalid transport initial state'; END IF;
+ IF NOT has_column_privilege('gl_tenant','"TransportOrder"','status','UPDATE') OR has_column_privilege('gl_tenant','"TransportOrder"','weightKg','UPDATE') THEN RAISE EXCEPTION 'Transport update scope invalid'; END IF;
+ IF has_table_privilege('gl_tenant','"TransportTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"TransportTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Transport audit exposed'; END IF;
+ PERFORM set_config('gl.transport_actor','u',true);
+ BEGIN
+ UPDATE "TransportOrder" SET status='planned',version=1 WHERE id='transport-a';
+ RAISE EXCEPTION 'Premature planning accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ UPDATE "TransportOrder" SET status='confirmed',version=1 WHERE id='transport-a';
+ BEGIN
+ UPDATE "TransportOrder" SET status='cancelled' WHERE id='transport-a';
+ RAISE EXCEPTION 'Unversioned transport transition accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ UPDATE "TransportOrder" SET status='cancelled',version=2 WHERE id='transport-a';
+ IF (SELECT count(*) FROM "TransportTransitionEvent" WHERE "organizationId"='a' AND "orderId"='transport-a')<>2 THEN RAISE EXCEPTION 'Transport audit missing'; END IF;
+
 END $transport_check$;
 RESET ROLE;
 DO $warehouse_check$
