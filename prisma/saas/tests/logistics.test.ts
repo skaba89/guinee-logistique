@@ -16,7 +16,7 @@ import { gpsDeviceDigest } from '../../../src/lib/saas-gps-device-token';
 import { GET as driverGet, POST as driverPost } from '../../../src/app/api/saas/drivers/route';
 import { PATCH as vehiclePatch } from '../../../src/app/api/saas/vehicles/[id]/route';
 import { POST as vehiclePost } from '../../../src/app/api/saas/vehicles/route';
-import { listVehicles, fleetOverview, vehicleHistory } from '../../../src/lib/saas-logistics';
+import { fuelOverview, listVehicles, fleetOverview, vehicleHistory } from '../../../src/lib/saas-logistics';
 import { vehicleInput } from '../../../src/lib/saas-vehicle-input';
 import { PrismaClient } from '../../../generated/saas';
 import { hashPassword, login, type Identity } from '../../../src/lib/saas-auth';
@@ -302,6 +302,10 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     expect((await fuelGet(req(fuelPath,'GET',tokens[3]))).status).toBe(403);
     expect((await (await fuelGet(req(fuelPath,'GET',tokens[2]))).json()).data).toEqual([]);
     expect(await restricted.fuelEntry.count()).toBe(0);
+    await admin.fuelEntry.createMany({data:Array.from({length:105},(_,i)=>({id:'aggregate-fixture-'+i,organizationId:'log-a',vehicleId:vehicle.id,eventId:'aggregate-fixture-'+i,volumeMl:1000,amountMinor:100,currency:'GNF',odometerKm:125000,recordedAt:new Date('2026-12-01T00:00:00Z')}))});
+    expect(await fuelOverview({accountId:users[0],organizationId:'log-a',role:'admin',displayName:'Fixture'})).toContainEqual({currency:'GNF',count:'106',volumeMl:'155000',amountMinor:'610500'});
+    expect(await fuelOverview({accountId:users[2],organizationId:'log-b',role:'admin',displayName:'Fixture'})).toEqual([]);
+
     const boundedRequest=(body:string,mime:string)=>new NextRequest(origin+'/api/saas/customers',{method:'POST',headers:{Origin:origin,Cookie:'gl_session='+tokens[0],'Content-Type':mime},body});
     expect((await customerPost(boundedRequest(JSON.stringify({name:'é'.repeat(4200)}),'application/json'))).status).toBe(413);
     expect((await customerPost(boundedRequest('{"name":"Fixture"}','application/jsonx'))).status).toBe(415);
