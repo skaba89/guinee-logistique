@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {pageSession} from '@/lib/saas-page';
 import {listMaintenanceRequests,listVehicles} from '@/lib/saas-logistics';
+import MaintenanceStatusForm from '@/components/saas/maintenance-status-form';
 import MaintenanceCreateForm from '@/components/saas/maintenance-create-form';
 import Unavailable from '@/components/saas/unavailable';
 
@@ -20,7 +21,7 @@ export default async function Maintenance(){
   <h1 className="text-2xl font-bold">Maintenance de flotte</h1>
   <MaintenanceCreateForm vehicles={vehicles.map(v=>({id:v.id,registration:v.registration}))}/>
   <h2 className="text-lg font-semibold">Interventions enregistrées</h2>
-  <p className="text-sm">Les 100 premières interventions par date planifiée. Aucun changement de statut depuis cet écran à ce stade.</p>
-  {entries.length===0?<p>Aucune intervention enregistrée.</p>:<div className="overflow-x-auto rounded-xl border"><table className="w-full text-left text-sm"><thead><tr>{['Véhicule','Catégorie','Description','Date UTC','Kilométrage cible','Statut'].map(x=><th key={x} scope="col" className="p-3">{x}</th>)}</tr></thead><tbody>{entries.map(e=><tr key={e.id} className="border-t"><td className="p-3">{e.vehicle.registration}</td><td className="p-3">{categories[e.category]??'Inconnue'}</td><td className="p-3 break-words">{e.summary}</td><td className="p-3"><time dateTime={e.scheduledAt.toISOString()}>{e.scheduledAt.toISOString().slice(0,16).replace('T',' ')}</time></td><td className="p-3">{e.dueOdometerKm===null?'—':e.dueOdometerKm+' km'}</td><td className="p-3">{statuses[e.status]??'Inconnu'}</td></tr>)}</tbody></table></div>}
+  <p className="text-sm">Les 100 premières interventions par date planifiée. Les transitions définitives nécessitent une confirmation.</p>
+  {entries.length===0?<p>Aucune intervention enregistrée.</p>:<div className="overflow-x-auto rounded-xl border"><table className="w-full text-left text-sm"><thead><tr>{['Véhicule','Catégorie','Description','Date UTC','Kilométrage cible','Statut','Actions'].map(x=><th key={x} scope="col" className="p-3">{x}</th>)}</tr></thead><tbody>{entries.map(e=><tr key={e.id} className="border-t"><td className="p-3">{e.vehicle.registration}</td><td className="p-3">{categories[e.category]??'Inconnue'}</td><td className="p-3 break-words">{e.summary}</td><td className="p-3"><time dateTime={e.scheduledAt.toISOString()}>{e.scheduledAt.toISOString().slice(0,16).replace('T',' ')}</time></td><td className="p-3">{e.dueOdometerKm===null?'—':e.dueOdometerKm+' km'}</td><td className="p-3">{statuses[e.status]??'Inconnu'}</td><td className="p-3"><MaintenanceStatusForm key={e.id+':'+e.version} id={e.id} status={e.status} version={e.version}/></td></tr>)}</tbody></table></div>}
  </section>;
 }
