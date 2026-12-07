@@ -514,5 +514,19 @@ model MaintenanceRequest {
   createdAt DateTime @default(now())
   vehicle Vehicle @relation(fields: [organizationId, vehicleId], references: [organizationId, id], onDelete: Restrict)
   @@unique([organizationId, vehicleId, eventId])
+  transitionEvents MaintenanceTransitionEvent[]
+  @@unique([organizationId, id], map: "MaintenanceRequest_org_id_key")
   @@index([organizationId, status, scheduledAt])
+}
+
+model MaintenanceTransitionEvent {
+ organizationId String
+ requestId String
+ version Int
+ actorId String
+ previousStatus String
+ newStatus String
+ createdAt DateTime @default(dbgenerated("(statement_timestamp() AT TIME ZONE 'UTC'::text)"))
+ request MaintenanceRequest @relation(fields: [organizationId, requestId], references: [organizationId, id], onDelete: Restrict)
+ @@id([organizationId, requestId, version])
 }

@@ -309,6 +309,7 @@ BEGIN
  RAISE EXCEPTION 'Invalid direct maintenance transition accepted';
  EXCEPTION WHEN check_violation THEN NULL;
  END;
+ PERFORM set_config('gl.maintenance_actor',(SELECT "accountId" FROM "Membership" WHERE "organizationId"='a' AND active AND role IN ('admin','manager') LIMIT 1),true);
  UPDATE "MaintenanceRequest" SET "status"='in_progress',"version"=1 WHERE id='maint-a';
  BEGIN
  UPDATE "MaintenanceRequest" SET "status"='completed' WHERE id='maint-a';
@@ -316,5 +317,7 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
  UPDATE "MaintenanceRequest" SET "status"='completed',"version"=2 WHERE id='maint-a';
+ IF (SELECT count(*) FROM "MaintenanceTransitionEvent" WHERE "organizationId"='a' AND "requestId"='maint-a')<>2 THEN RAISE EXCEPTION 'Missing maintenance audit'; END IF;
+ IF has_table_privilege('gl_tenant','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"MaintenanceTransitionEvent"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Audit exposed'; END IF;
 END $maintenance_check$;
 ROLLBACK;
