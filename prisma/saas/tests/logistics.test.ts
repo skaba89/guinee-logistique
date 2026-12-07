@@ -266,7 +266,8 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     const boundedRequest=(body:string,mime:string)=>new NextRequest(origin+'/api/saas/customers',{method:'POST',headers:{Origin:origin,Cookie:'gl_session='+tokens[0],'Content-Type':mime},body});
     expect((await customerPost(boundedRequest(JSON.stringify({name:'é'.repeat(4200)}),'application/json'))).status).toBe(413);
     expect((await customerPost(boundedRequest('{"name":"Fixture"}','application/jsonx'))).status).toBe(415);
-    expect((await customerPost(boundedRequest('{','application/json')))).status).toBe(400);
+    const malformedJsonResponse=await customerPost(boundedRequest('{','application/json'));
+    expect(malformedJsonResponse.status).toBe(400);
     const maintenancePath='/api/saas/maintenance';
     const maintenanceFixture={vehicleId:vehicle.id,eventId:'ci-maint-001',category:'preventive',summary:'Vidange',scheduledAt:new Date(Date.now()+86400000).toISOString(),dueOdometerKm:130000};
     expect((await maintenancePost(req(maintenancePath,'POST',tokens[1],maintenanceFixture))).status).toBe(403);
