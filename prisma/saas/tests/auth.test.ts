@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { evaluateMfaVerification } from '../../../src/lib/saas-mfa-verification';
 import { transportOrderInput,transportOrderStatuses,canTransitionTransportOrder } from '../../../src/lib/saas-transport-order-input';
 import { boundedJson, BodyLimitError } from '../../../src/lib/saas-bounded-json';
 import { maintenanceTransitionInput,planMaintenanceTransition } from '../../../src/lib/saas-maintenance-transition';
@@ -343,4 +344,16 @@ test('transport order validates chronological windows and refuses client tenant 
 test('transport order lifecycle permits only explicit transitions',()=>{
  const allowed=new Set(['draft:confirmed','draft:cancelled','confirmed:planned','confirmed:cancelled','planned:in_progress','planned:cancelled','in_progress:delivered']);
  for(const from of transportOrderStatuses)for(const to of transportOrderStatuses)expect(canTransitionTransportOrder(from,to)).toBe(allowed.has(from+':'+to));
+});
+
+test('MFA verification fails closed for invalid, expired, exhausted and replayed challenges',()=>{
+ const now=59000,secret=Buffer.from('12345678901234567890'),challenge=newMfaChallenge(now);
+ const input={challenge:challenge.token,code:'287082'};
+ const record={tokenHash:challenge.digest,expiresAt:challenge.expiresAt,consumedAt:null,attempts:0,lastAcceptedCounter:null};
+ expect(evaluateMfaVerification(record,secret,input,now)).toEqual({status:'accepted',counter:BigInt(1)});
+ for(const invalid of [{...record,attempts:5},{...record,attempts:-1},{...record,consumedAt:new Date(now)},{...record,expiresAt:new Date(now)},{...record,tokenHash:'0'.repeat(64)}])expect(evaluateMfaVerification(invalid,secret,input,now)).toEqual({status:'invalid'});
+ expect(evaluateMfaVerification(record,secret,{...input,accountId:'forged'},now)).toEqual({status:'invalid'});
+ expect(evaluateMfaVerification(record,secret,{...input,code:'abcdef'},now)).toEqual({status:'invalid'});
+ expect(evaluateMfaVerification(record,secret,{...input,code:'000000'},now)).toEqual({status:'invalid_code'});
+ expect(evaluateMfaVerification({...record,lastAcceptedCounter:BigInt(1)},secret,input,now)).toEqual({status:'invalid_code'});
 });
