@@ -4,6 +4,7 @@ import { hasRole, type Identity } from './saas-auth';
 import { z } from 'zod';
 import { transportOrderInput } from './saas-transport-order-input';
 import { warehouseInput,warehouseLocationInput } from './saas-warehouse-input';
+import { aggregateFuelByCurrency } from './saas-fuel-aggregate';
 import { vehicleInput } from './saas-vehicle-input';
 import { fuelInput } from './saas-fuel-input';
 import { maintenanceInput } from './saas-maintenance-input';
@@ -588,3 +589,5 @@ export function createWarehouseLocation(identity:Identity,warehouseId:string,inp
   catch(error){if(error&&typeof error==='object'&&'code' in error&&error.code==='P2002')throw new LogisticsError(409,'Code emplacement déjà utilisé');throw error;}
  });
 }
+
+export function fuelOverview(identity:Identity){return fuelManager(identity,false,tx=>aggregateFuelByCurrency(tx,identity.organizationId));}
