@@ -549,6 +549,8 @@ model TransportOrder {
  createdAt DateTime @default(now())
  customer Customer @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
  @@unique([organizationId, eventId])
+ transitionEvents TransportTransitionEvent[]
+ @@unique([organizationId,id],map:"TransportOrder_org_id_key")
  @@index([organizationId, status, pickupFrom])
 }
 
@@ -576,4 +578,16 @@ model WarehouseLocation {
  warehouse Warehouse @relation(fields: [organizationId,warehouseId], references: [organizationId,id], onDelete: Restrict)
  @@unique([organizationId,warehouseId,code])
  @@unique([organizationId,id])
+}
+
+model TransportTransitionEvent {
+ organizationId String
+ orderId String
+ version Int
+ actorId String
+ previousStatus String
+ newStatus String
+ createdAt DateTime @default(dbgenerated("(statement_timestamp() AT TIME ZONE 'UTC'::text)"))
+ order TransportOrder @relation(fields:[organizationId,orderId],references:[organizationId,id],onDelete:Restrict)
+ @@id([organizationId,orderId,version])
 }
