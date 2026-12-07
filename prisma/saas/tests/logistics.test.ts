@@ -298,9 +298,9 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     ]);
     expect(await restricted.maintenanceTransitionEvent.findMany()).toEqual([]);
     const historyPath=transitionPath+'/history';
-    const history=await maintenanceHistoryGet(req(historyPath,'GET',tokens[0]),maintenanceContext);
-    expect(history.status).toBe(200);
-    expect((await history.json()).data.events.map((e:{version:number})=>e.version)).toEqual([2,1]);
+    const maintenanceHistoryResponse=await maintenanceHistoryGet(req(historyPath,'GET',tokens[0]),maintenanceContext);
+    expect(maintenanceHistoryResponse.status).toBe(200);
+    expect((await maintenanceHistoryResponse.json()).data.events.map((e:{version:number})=>e.version)).toEqual([2,1]);
     expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[1]),maintenanceContext)).status).toBe(403);
     expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[2]),maintenanceContext)).status).toBe(404);
     expect((await maintenanceHistoryGet(req(historyPath,'GET',tokens[3]),maintenanceContext)).status).toBe(403);
