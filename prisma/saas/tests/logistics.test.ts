@@ -184,6 +184,11 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
 
       expect((await gpsPost(gpsRequest(credential.token,observation))).status).toBe(401);
       expect((await gpsPost(gpsRequest(fresh.token,{...observation,organizationId:'log-b'}))).status).toBe(400);
+      const deviceHash=(await admin.gpsDevice.findUniqueOrThrow({where:{id:fresh.id}})).tokenHash;
+      const forgedObserved=new Date(Date.now()-8*86400000);
+      const rejected=await restricted.$queryRaw<Array<{result:string}>>`SELECT public.gl_ingest_gps(${deviceHash}::text,'forged-gps-id'::text,'forged-gps-event'::text,9.64::double precision,-13.58::double precision,${forgedObserved}::timestamp,${forgedObserved}::timestamp,NULL::double precision,NULL::double precision,NULL::double precision) AS result`;
+      expect(rejected[0]?.result).toBe('invalid');
+      expect(await admin.gpsObservation.count({where:{eventId:'forged-gps-event'}})).toBe(0);
       const submissions=await Promise.all([0,1].map(()=>gpsPost(gpsRequest(fresh.token,observation))));
       expect(submissions.map(res=>res.status).sort()).toEqual([200,201]);
       expect((await gpsPost(gpsRequest(fresh.token,{...observation,latitude:10}))).status).toBe(409);
