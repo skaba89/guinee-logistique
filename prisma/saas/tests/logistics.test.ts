@@ -1,5 +1,6 @@
 /// <reference types="bun-types" />
 import { test, expect } from 'bun:test';
+import { GET as transportGet,POST as transportPost } from '../../../src/app/api/saas/transport-orders/route';
 import { GET as maintenanceHistoryGet } from '../../../src/app/api/saas/maintenance/[id]/history/route';
 import { PATCH as maintenancePatch } from '../../../src/app/api/saas/maintenance/[id]/route';
 import { GET as maintenanceGet, POST as maintenancePost } from '../../../src/app/api/saas/maintenance/route';
@@ -61,6 +62,21 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     const b=await customerPost(req(customers,'POST',tokens[2],{name:'Client B'}));
     expect(a.status).toBe(201);expect(b.status).toBe(201);
     const aid=(await a.json()).data.id,bid=(await b.json()).data.id;
+    const transportPath='/api/saas/transport-orders';
+    const orderFixture={customerId:aid,eventId:'ci-order-001',origin:'Conakry',destination:'Kankan',pickupFrom:'2026-12-08T08:00:00Z',pickupUntil:'2026-12-08T10:00:00Z',deliveryUntil:'2026-12-09T18:00:00Z',weightKg:12000};
+    expect((await transportPost(req(transportPath,'POST',tokens[1],orderFixture))).status).toBe(403);
+    expect((await transportPost(req(transportPath,'POST',tokens[2],orderFixture))).status).toBe(404);
+    expect((await transportPost(req(transportPath,'POST',tokens[0],{...orderFixture,organizationId:'log-b'}))).status).toBe(400);
+    const orderWrites=await Promise.all([0,1].map(()=>transportPost(req(transportPath,'POST',tokens[0],orderFixture))));
+    expect(orderWrites.map(response=>response.status).sort()).toEqual([200,201]);
+    expect((await transportPost(req(transportPath,'POST',tokens[0],{...orderFixture,weightKg:13000}))).status).toBe(409);
+    expect(await admin.transportOrder.count({where:{organizationId:'log-a'}})).toBe(1);
+    const orderList=await transportGet(req(transportPath,'GET',tokens[0]));
+    expect(orderList.status).toBe(200);
+    expect((await orderList.json()).data[0]).toMatchObject({status:'draft',version:0,weightKg:12000,customer:{name:'Client A'}});
+    expect((await (await transportGet(req(transportPath,'GET',tokens[2]))).json()).data).toEqual([]);
+    expect((await transportGet(req(transportPath,'GET',tokens[3]))).status).toBe(403);
+    expect(await restricted.transportOrder.count()).toBe(0);
     const viewer=await customerGet(req(customers,'GET',tokens[1]));
     expect((await viewer.json()).data.map((c:{id:string})=>c.id)).toEqual([aid]);
     expect((await shipmentPost(req(shipments,'POST',tokens[0],{customerId:bid,origin:'Conakry',destination:'Kankan'}))).status).toBe(404);
@@ -335,6 +351,7 @@ test('logistics API and database RLS: role, tenant, workflow and version conflic
     await admin.vehicle.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipmentEvent.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.shipment.deleteMany({where:{organizationId:{in:orgs}}});
+    await admin.transportOrder.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.customer.deleteMany({where:{organizationId:{in:orgs}}});
     await admin.session.deleteMany({where:{accountId:{in:users}}});
     await admin.membership.deleteMany({where:{organizationId:{in:orgs}}});
