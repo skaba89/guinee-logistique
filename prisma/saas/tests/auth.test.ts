@@ -378,3 +378,12 @@ test('transport transition planning rejects stale versions, invalid states and i
  expect(planTransportTransition({status:'draft',version:2147483647},{status:'confirmed',version:0})).toEqual({status:'invalid_current'});
  for(const invalid of [{version:-1},{version:1.5},{version:2147483647},{status:'unknown'},{organizationId:'foreign'},{actorId:'forged'}])expect(transportTransitionInput.safeParse({version:0,status:'confirmed',...invalid}).success).toBe(false);
 });
+
+ test('transport planning validates duration and capacity without assuming unknown capacity',async()=>{
+ const {transportPlanningInput,transportCapacity}=await import('../../../src/lib/saas-transport-planning');
+ const value={version:1,vehicleId:'v1',driverId:'d1',startsAt:'2026-12-08T10:00:00Z',endsAt:'2026-12-08T12:00:00Z'};
+ expect(transportPlanningInput.safeParse(value).success).toBe(true);
+ expect(transportPlanningInput.safeParse({...value,endsAt:value.startsAt}).success).toBe(false);
+ expect(transportPlanningInput.safeParse({...value,organizationId:'other'}).success).toBe(false);
+ expect(transportCapacity(100,100)).toBe('fits');expect(transportCapacity(101,100)).toBe('exceeds');expect(transportCapacity(100,null)).toBe('unknown');
+ });
