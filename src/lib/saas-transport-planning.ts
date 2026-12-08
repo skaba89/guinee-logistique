@@ -14,3 +14,18 @@ export function transportCapacity(weightKg:number|null,payloadKg:number|null):'f
  return weightKg<=payloadKg?'fits':'exceeds';
 }
 // The service must prove tenant ownership, availability, non-overlap and order version in a single transaction.
+
+export function qualifyTransportPlanning(order:{status:string;version:number;pickupFrom:Date;deliveryUntil:Date;weightKg:number|null},vehicle:{status:string;payloadKg:number|null},driver:{status:string},input:unknown){
+ const parsed=transportPlanningInput.safeParse(input);
+ if(!parsed.success)return 'invalid' as const;
+ const data=parsed.data;
+ if(order.version!==data.version)return 'conflict' as const;
+ if(order.status!=='confirmed')return 'invalid_status' as const;
+ const start=Date.parse(data.startsAt),end=Date.parse(data.endsAt),pickup=order.pickupFrom.getTime(),delivery=order.deliveryUntil.getTime();
+ if(!Number.isFinite(pickup)||!Number.isFinite(delivery)||pickup>delivery||start>pickup||end<delivery)return 'window_not_covered' as const;
+ if(vehicle.status!=='available'||driver.status!=='available')return 'unavailable_resource' as const;
+ const capacity=transportCapacity(order.weightKg,vehicle.payloadKg);
+ if(capacity!=='fits')return capacity==='unknown'?'unknown_capacity' as const:'exceeds_capacity' as const;
+ return 'eligible' as const;
+}
+// Eligibility does not establish tenant ownership or reserve resources. Recheck under transactional locks.
