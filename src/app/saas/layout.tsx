@@ -14,7 +14,7 @@ export default async function SaaSLayout({ children }: { children: React.ReactNo
   const links = identity ? [
     { href: '/saas', label: 'Accueil' },
     ...(canReadLogistics(identity) ? [{ href: '/saas/logistics', label: 'Expéditions' }, { href: '/saas/fleet', label: 'Flotte' }] : []),
-    ...(canManageFinance(identity) ? [{ href: '/saas/transport-orders', label: 'Ordres de transport' }] : []),
+    ...(canManageFinance(identity) ? [{ href: '/saas/transport-orders', label: 'Ordres de transport' }, { href: '/saas/warehouses', label: 'Entrepôts' }] : []),
     ...(identity.role === 'client' ? [{ href: '/saas/portal', label: 'Mes expéditions' }] : []),
     ...(identity.role === 'ramasseur' ? [{ href: '/saas/missions', label: 'Mes missions' }] : []),
     { href: '/saas/activity', label: 'Activité' },
