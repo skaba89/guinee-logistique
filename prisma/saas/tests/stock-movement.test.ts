@@ -9,3 +9,13 @@ test('stock movement contract rejects ambiguous and invalid movements',()=>{
  expect(stockMovementInput.safeParse({...base,kind:'transfer',sourceId:'loc-a',destinationId:'loc-b'}).success).toBe(true);
  for(const invalid of [{...receipt,quantity:0},{...receipt,quantity:1.5},{...receipt,organizationId:'other'},{...receipt,sourceId:'loc-b'},{...base,kind:'transfer',sourceId:'loc-a',destinationId:'loc-a'}])expect(stockMovementInput.safeParse(invalid).success).toBe(false);
 });
+
+test('stock transfer conserves quantity and rejects insufficient stock or overflow',async()=>{
+ const {planStockDeltas,MAX_STOCK}=await import('../../../src/lib/saas-stock-deltas');
+ const move={kind:'transfer',eventId:'evt-2',sku:'SKU-1',quantity:3,sourceId:'a',destinationId:'b'};
+ const result=planStockDeltas(move,new Map([['a',BigInt('5')],['b',BigInt('2')]]));
+ expect(result.status).toBe('accepted');
+ if(result.status==='accepted')expect(result.changes.map(x=>x.after)).toEqual([BigInt('2'),BigInt('5')]);
+ expect(planStockDeltas(move,new Map([['a',BigInt('2')]])).status).toBe('insufficient_stock');
+ expect(planStockDeltas(move,new Map([['a',BigInt('5')],['b',MAX_STOCK]])).status).toBe('overflow');
+});
