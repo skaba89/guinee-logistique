@@ -20,7 +20,7 @@ export default function DriverCreateForm(){
   }catch{setFailed(true);setMessage('Erreur réseau. Vérifiez la liste avant de réessayer.');}
   finally{busy.current=false;setPending(false);}
  }
- return <form onSubmit={submit} aria-busy={pending} className="space-y-4 rounded-2xl border bg-white p-5 dark:bg-slate-900">
+ return <form method="post" action="/api/saas/drivers" onSubmit={submit} aria-busy={pending} className="space-y-4 rounded-2xl border bg-white p-5 dark:bg-slate-900">
   <h2 className="text-lg font-semibold">Enregistrer un chauffeur</h2>
   <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
    <label className="flex flex-col gap-1 text-sm">Matricule<input name="employeeCode" required maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" className="rounded-lg border bg-transparent p-3"/></label>

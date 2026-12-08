@@ -33,7 +33,7 @@ export default function VehicleCreateForm() {
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 className="text-lg font-semibold">Enregistrer un véhicule</h2>
     <p className="mt-1 text-sm text-slate-500">Création dans votre organisation avec journal d’audit.</p>
-    <form onSubmit={submit} className="mt-4 space-y-4" aria-busy={pending}>
+    <form method="post" action="/api/saas/vehicles" onSubmit={submit} className="mt-4 space-y-4" aria-busy={pending}>
       <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm">Immatriculation<input name="registration" required maxLength={32} placeholder="RC 1234 AB" className={inputClass}/></label>
         <label className="space-y-1 text-sm">Pays (code à deux lettres)<input name="registrationCountry" required minLength={2} maxLength={2} pattern="[A-Za-z]{2}" defaultValue="GN" className={inputClass}/></label>
