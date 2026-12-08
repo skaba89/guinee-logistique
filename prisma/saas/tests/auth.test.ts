@@ -387,3 +387,17 @@ test('transport transition planning rejects stale versions, invalid states and i
  expect(transportPlanningInput.safeParse({...value,organizationId:'other'}).success).toBe(false);
  expect(transportCapacity(100,100)).toBe('fits');expect(transportCapacity(101,100)).toBe('exceeds');expect(transportCapacity(100,null)).toBe('unknown');
  });
+
+test('planning eligibility requires confirmed order, matching version, full window and capacity',async()=>{
+ const {qualifyTransportPlanning}=await import('../../../src/lib/saas-transport-planning');
+ const input={version:1,vehicleId:'v1',driverId:'d1',startsAt:'2026-12-08T08:00:00Z',endsAt:'2026-12-08T18:00:00Z'};
+ const order={status:'confirmed',version:1,pickupFrom:new Date('2026-12-08T09:00:00Z'),deliveryUntil:new Date('2026-12-08T17:00:00Z'),weightKg:100};
+ const vehicle={status:'available',payloadKg:100},driver={status:'available'};
+ expect(qualifyTransportPlanning(order,vehicle,driver,input)).toBe('eligible');
+ expect(qualifyTransportPlanning({...order,version:2},vehicle,driver,input)).toBe('conflict');
+ expect(qualifyTransportPlanning({...order,status:'draft'},vehicle,driver,input)).toBe('invalid_status');
+ expect(qualifyTransportPlanning(order,vehicle,driver,{...input,endsAt:'2026-12-08T16:00:00Z'})).toBe('window_not_covered');
+ expect(qualifyTransportPlanning(order,vehicle,{status:'inactive'},input)).toBe('unavailable_resource');
+ expect(qualifyTransportPlanning(order,{...vehicle,payloadKg:99},driver,input)).toBe('exceeds_capacity');
+ expect(qualifyTransportPlanning({...order,weightKg:null},vehicle,driver,input)).toBe('unknown_capacity');
+});

@@ -568,6 +568,8 @@ model Warehouse {
  @@unique([organizationId,code])
 }
 model WarehouseLocation {
+ sourceMovements StockMovement[] @relation("StockSource")
+ destinationMovements StockMovement[] @relation("StockDestination")
  balances StockBalance[]
  id String @id @default(cuid())
  organizationId String
@@ -600,4 +602,20 @@ model StockBalance {
  quantity BigInt @default(0)
  location WarehouseLocation @relation(fields:[organizationId,locationId],references:[organizationId,id],onDelete:Restrict)
  @@id([organizationId,locationId,sku])
+}
+
+model StockMovement {
+ organizationId String
+ eventId String
+ sku String
+ kind String
+ quantity Int
+ sourceId String?
+ destinationId String?
+ actorId String
+ createdAt DateTime @default(now())
+ source WarehouseLocation? @relation("StockSource",fields:[organizationId,sourceId],references:[organizationId,id],onDelete:Restrict)
+ destination WarehouseLocation? @relation("StockDestination",fields:[organizationId,destinationId],references:[organizationId,id],onDelete:Restrict)
+ @@id([organizationId,eventId])
+ @@index([organizationId,sku,createdAt])
 }

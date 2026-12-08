@@ -421,4 +421,31 @@ BEGIN
  EXCEPTION WHEN unique_violation THEN NULL;
  END;
 END $stock_balance$;
+RESET ROLE;
+DO $stock_movement$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"StockMovement"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Movement RLS missing'; END IF;
+ IF has_table_privilege('gl_tenant','"StockMovement"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"StockMovement"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Movement exposed'; END IF;
+ INSERT INTO "StockMovement" ("organizationId","eventId","sku","kind","quantity","destinationId","actorId") VALUES ('a','receipt-1','SKU-1','receipt',10,'location-a','u');
+ BEGIN
+ INSERT INTO "StockMovement" ("organizationId","eventId","sku","kind","quantity","destinationId","actorId") VALUES ('b','receipt-1','SKU-1','receipt',10,'location-a','u');
+ RAISE EXCEPTION 'Cross tenant movement accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "StockMovement" ("organizationId","eventId","sku","kind","quantity","destinationId","actorId") VALUES ('a','receipt-1','SKU-1','receipt',10,'location-a','u');
+ RAISE EXCEPTION 'Duplicate movement accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "StockMovement" SET quantity=0 WHERE "organizationId"='a';
+ RAISE EXCEPTION 'Zero movement accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "StockMovement" SET kind='transfer',"sourceId"="destinationId" WHERE "organizationId"='a';
+ RAISE EXCEPTION 'Same-location transfer accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $stock_movement$;
 ROLLBACK;
