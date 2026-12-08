@@ -568,6 +568,7 @@ model Warehouse {
  @@unique([organizationId,code])
 }
 model WarehouseLocation {
+ balances StockBalance[]
  id String @id @default(cuid())
  organizationId String
  warehouseId String
@@ -590,4 +591,13 @@ model TransportTransitionEvent {
  createdAt DateTime @default(dbgenerated("(statement_timestamp() AT TIME ZONE 'UTC'::text)"))
  order TransportOrder @relation(fields:[organizationId,orderId],references:[organizationId,id],onDelete:Restrict)
  @@id([organizationId,orderId,version])
+}
+
+model StockBalance {
+ organizationId String
+ locationId String
+ sku String
+ quantity BigInt @default(0)
+ location WarehouseLocation @relation(fields:[organizationId,locationId],references:[organizationId,id],onDelete:Restrict)
+ @@id([organizationId,locationId,sku])
 }
