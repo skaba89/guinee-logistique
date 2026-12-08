@@ -399,4 +399,26 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $warehouse_check$;
+RESET ROLE;
+DO $stock_balance$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_class WHERE oid='"StockBalance"'::regclass AND relrowsecurity AND relforcerowsecurity) THEN RAISE EXCEPTION 'Stock RLS missing'; END IF;
+ IF has_table_privilege('gl_tenant','"StockBalance"','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('gl_auth','"StockBalance"','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Dormant stock exposed'; END IF;
+ INSERT INTO "StockBalance" ("organizationId","locationId","sku","quantity") VALUES ('a','location-a','SKU-1',10);
+ BEGIN
+ INSERT INTO "StockBalance" ("organizationId","locationId","sku") VALUES ('b','location-a','SKU-1');
+ RAISE EXCEPTION 'Cross tenant stock accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+ UPDATE "StockBalance" SET quantity=-1 WHERE "organizationId"='a';
+ RAISE EXCEPTION 'Negative stock accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+ INSERT INTO "StockBalance" ("organizationId","locationId","sku") VALUES ('a','location-a','SKU-1');
+ RAISE EXCEPTION 'Duplicate stock accepted';
+ EXCEPTION WHEN unique_violation THEN NULL;
+ END;
+END $stock_balance$;
 ROLLBACK;
