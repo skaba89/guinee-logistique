@@ -448,4 +448,20 @@ BEGIN
  EXCEPTION WHEN check_violation THEN NULL;
  END;
 END $stock_movement$;
+RESET ROLE;
+DO $stock_apply$
+BEGIN
+ PERFORM set_config('gl.organization_id','a',true);
+ PERFORM set_config('gl.portal_account_id','',true);
+ PERFORM set_config('gl.collector_id','',true);
+ PERFORM set_config('gl.warehouse_actor','u',true);
+ IF public.gl_apply_stock('atomic-1','SKU-1','receipt',5,NULL,'location-a')<>'accepted' THEN RAISE EXCEPTION 'Receipt failed'; END IF;
+ IF public.gl_apply_stock('atomic-1','SKU-1','receipt',5,NULL,'location-a')<>'duplicate' THEN RAISE EXCEPTION 'Replay failed'; END IF;
+ IF public.gl_apply_stock('atomic-1','SKU-1','receipt',6,NULL,'location-a')<>'conflict' THEN RAISE EXCEPTION 'Divergent replay accepted'; END IF;
+ IF public.gl_apply_stock('atomic-2','SKU-1','issue',16,'location-a',NULL)<>'insufficient_stock' THEN RAISE EXCEPTION 'Oversell accepted'; END IF;
+ IF public.gl_apply_stock('atomic-3','SKU-1','issue',3,'location-a',NULL)<>'accepted' THEN RAISE EXCEPTION 'Issue failed'; END IF;
+ IF (SELECT quantity FROM "StockBalance" WHERE "organizationId"='a' AND "locationId"='location-a' AND sku='SKU-1')<>12 THEN RAISE EXCEPTION 'Wrong balance'; END IF;
+ IF (SELECT count(*) FROM "StockMovement" WHERE "organizationId"='a' AND "eventId" LIKE 'atomic-%')<>2 THEN RAISE EXCEPTION 'Wrong journal'; END IF;
+ IF has_function_privilege('gl_tenant','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') OR has_function_privilege('gl_auth','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'Dormant function exposed'; END IF;
+END $stock_apply$;
 ROLLBACK;
