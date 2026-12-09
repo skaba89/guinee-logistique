@@ -1,3 +1,4 @@
+import {stockMovementInput} from './saas-stock-movement-input';
 import {fleetResourceLockKeys} from './saas-fleet-locks';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/saas';
@@ -605,5 +606,23 @@ export function transitionTransportOrder(identity:Identity,id:string,input:unkno
   const updated=await tx.transportOrder.updateMany({where:{id,organizationId:identity.organizationId,version:plan.previousVersion,status:plan.previousStatus},data:{status:plan.nextStatus,version:plan.nextVersion}});
   if(updated.count!==1)throw new LogisticsError(409,'Ordre modifié simultanément');
   return {id,status:plan.nextStatus,version:plan.nextVersion};
+ });
+}
+
+export function applyStockMovement(identity:Identity,input:unknown){
+ if(!hasRole(identity,['admin','manager']))throw new LogisticsError(403,'Accès refusé');
+ if(process.env.SAAS_STOCK_WRITES_ENABLED!=='true')throw new LogisticsError(503,'Mouvements de stock non activés');
+ const data=stockMovementInput.parse(input);
+ const source=data.kind==='receipt'?null:data.sourceId;
+ const destination=data.kind==='issue'?null:data.destinationId;
+ return warehouseManager(identity,true,async tx=>{
+  const rows=await tx.$queryRaw<Array<{result:string}>>`SELECT public.gl_apply_stock(${data.eventId}::text,${data.sku}::text,${data.kind}::text,${data.quantity}::integer,${source}::text,${destination}::text) AS result`;
+  const status=rows[0]?.result;
+  if(status==='accepted'||status==='duplicate')return {eventId:data.eventId,created:status==='accepted'};
+  if(status==='forbidden')throw new LogisticsError(403,'Accès refusé');
+  if(status==='not_found')throw new LogisticsError(404,'Emplacement introuvable');
+  if(status==='invalid')throw new LogisticsError(400,'Mouvement invalide');
+  if(status==='insufficient_stock'||status==='overflow'||status==='conflict')throw new LogisticsError(409,'Mouvement incompatible avec le stock ou événement existant');
+  throw new LogisticsError(503,'Service indisponible');
  });
 }

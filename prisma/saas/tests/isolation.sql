@@ -462,6 +462,20 @@ BEGIN
  IF public.gl_apply_stock('atomic-3','SKU-1','issue',3,'location-a',NULL)<>'accepted' THEN RAISE EXCEPTION 'Issue failed'; END IF;
  IF (SELECT quantity FROM "StockBalance" WHERE "organizationId"='a' AND "locationId"='location-a' AND sku='SKU-1')<>12 THEN RAISE EXCEPTION 'Wrong balance'; END IF;
  IF (SELECT count(*) FROM "StockMovement" WHERE "organizationId"='a' AND "eventId" LIKE 'atomic-%')<>2 THEN RAISE EXCEPTION 'Wrong journal'; END IF;
- IF has_function_privilege('gl_tenant','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') OR has_function_privilege('gl_auth','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'Dormant function exposed'; END IF;
+ IF NOT has_function_privilege('gl_tenant','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') OR has_function_privilege('gl_auth','public.gl_apply_stock(text,text,text,integer,text,text)','EXECUTE') THEN RAISE EXCEPTION 'Wrong stock function privileges'; END IF;
 END $stock_apply$;
+SET LOCAL ROLE gl_tenant;
+DO $stock_runtime$
+BEGIN
+ PERFORM set_config('gl.organization_id','a',true);
+ PERFORM set_config('gl.warehouse_actor','u',true);
+ IF public.gl_apply_stock('runtime-1','SKU-1','receipt',2,NULL,'location-a')<>'accepted' THEN RAISE EXCEPTION 'Runtime receipt failed'; END IF;
+ IF public.gl_apply_stock('runtime-1','SKU-1','receipt',2,NULL,'location-a')<>'duplicate' THEN RAISE EXCEPTION 'Runtime replay failed'; END IF;
+ PERFORM set_config('gl.organization_id','b',true);
+ IF public.gl_apply_stock('runtime-2','SKU-1','receipt',2,NULL,'location-a') NOT IN ('forbidden','not_found') THEN RAISE EXCEPTION 'Cross tenant stock write'; END IF;
+ PERFORM set_config('gl.organization_id','a',true);
+ PERFORM set_config('gl.warehouse_actor','',true);
+ IF public.gl_apply_stock('runtime-3','SKU-1','receipt',2,NULL,'location-a')<>'forbidden' THEN RAISE EXCEPTION 'Missing actor accepted'; END IF;
+END $stock_runtime$;
+RESET ROLE;
 ROLLBACK;
