@@ -407,3 +407,14 @@ test('fleet locks retain tenant-scoped canonical resource keys',async()=>{
  expect(fleetResourceLockKeys('a','v','d')).toEqual(['["fleet-driver","a","d"]','["fleet-vehicle","a","v"]']);
  expect(fleetResourceLockKeys('b','v','d')).not.toEqual(fleetResourceLockKeys('a','v','d'));
 });
+
+test('TMS reservation must match tenant, resources and full order window',async()=>{
+ const {reservationMatches}=await import('../../../src/lib/saas-transport-reservation');
+ const order={organizationId:'a',pickupFrom:new Date('2026-12-09T09:00:00Z'),deliveryUntil:new Date('2026-12-09T17:00:00Z')};
+ const selection={vehicleId:'v',driverId:'d'};
+ const reservation={organizationId:'a',...selection,startsAt:new Date('2026-12-09T08:00:00Z'),endsAt:new Date('2026-12-09T18:00:00Z')};
+ expect(reservationMatches(order,reservation,selection)).toBe(true);
+ expect(reservationMatches(order,{...reservation,organizationId:'b'},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,driverId:'other'},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,endsAt:order.pickupFrom},selection)).toBe(false);
+});
