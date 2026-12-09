@@ -1,3 +1,4 @@
+import {fleetResourceLockKeys} from './saas-fleet-locks';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { PrismaClient, type Prisma, type ShipmentStatus } from '../../generated/saas';
 import { hasRole, type Identity } from './saas-auth';
@@ -416,7 +417,7 @@ export async function createFleetAssignment(identity:Identity,input:unknown){
   if(!membership?.active||!['admin','manager'].includes(membership.role))throw new LogisticsError(403,'Accès refusé');
   // Serialize competing reservations of either resource in a fixed order.
   // Locks are transaction-scoped, tenant-bound and released on rollback.
-  const keys=[JSON.stringify(['fleet-driver',identity.organizationId,data.driverId]),JSON.stringify(['fleet-vehicle',identity.organizationId,data.vehicleId])].sort();
+  const keys=fleetResourceLockKeys(identity.organizationId,data.vehicleId,data.driverId);
   for(const key of keys){
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${key}::text,0::bigint))`;
   }
