@@ -401,3 +401,9 @@ test('planning eligibility requires confirmed order, matching version, full wind
  expect(qualifyTransportPlanning(order,{...vehicle,payloadKg:99},driver,input)).toBe('exceeds_capacity');
  expect(qualifyTransportPlanning({...order,weightKg:null},vehicle,driver,input)).toBe('unknown_capacity');
 });
+
+test('fleet locks retain tenant-scoped canonical resource keys',async()=>{
+ const {fleetResourceLockKeys}=await import('../../../src/lib/saas-fleet-locks');
+ expect(fleetResourceLockKeys('a','v','d')).toEqual(['["fleet-driver","a","d"]','["fleet-vehicle","a","v"]']);
+ expect(fleetResourceLockKeys('b','v','d')).not.toEqual(fleetResourceLockKeys('a','v','d'));
+});
