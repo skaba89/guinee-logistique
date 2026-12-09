@@ -106,6 +106,7 @@ jobs:
           docker exec ${{ job.services.postgres.id }} psql -U postgres -d guinee_logistique -v ON_ERROR_STOP=1 -c "CREATE ROLE gl_auth_ci LOGIN PASSWORD 'ci-only' IN ROLE gl_auth"
           bunx prisma generate --schema prisma/saas/schema.prisma
           bun test prisma/saas/tests/auth.test.ts
+          bun test prisma/saas/tests/mfa-mutation.test.ts
           bun test prisma/saas/tests/stock-movement.test.ts
       - name: Test logistics with restricted tenant login
         env:
