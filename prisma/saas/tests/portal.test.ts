@@ -77,6 +77,9 @@ test('parcel lifecycle, portal customer isolation and revoked access', async()=>
       return tx.customer.create({data:{organizationId:orgs[0],name:'Forbidden write'}});
     })).rejects.toThrow();
     await admin.customerAccess.deleteMany({where:{accountId:users[1]}});
+    const revokedResponse=await portalGet(request('/api/saas/portal/shipments'));
+    expect(revokedResponse.status).toBe(200);
+    expect((await revokedResponse.json()).data).toEqual([]);
     expect(await portalShipments(c)).toEqual([]);
     expect(await operationalFeed(c)).toEqual([]);
   }finally{
