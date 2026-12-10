@@ -41,3 +41,18 @@ V1 sécurité et expérience ; V2 TMS/flotte ; V3 WMS/transit ; V4 GPS/offline/i
 ## Mesure de maturité
 
 Pondérations : métier 25, architecture 15, sécurité 15, qualité 15, UX 10, IA/data 10, exploitation 5, commercial 5. Estimation documentaire initiale : 61/100 (arrondi). Recalcul uniquement à partir de preuves traçables : SHA, tests, captures, restauration, recette. Objectif 99/100 non garanti et subordonné aux critères bloquants. Un score global ne neutralise jamais un risque critique.
+
+## Campagne A01–A12 — preuves de sortie
+
+Issues #146 à #157 : chaque lot conserve son statut ouvert tant que ses critères propres ne sont pas démontrés. Un résultat CI vert ne vaut pas validation terrain ni conformité réglementaire.
+
+| Preuve | Critère bloquant |
+|---|---|
+| A01–A03 | Transactions WMS/TMS, concurrence, isolation et MFA opérationnel |
+| A04–A05 | Reprise hors connexion, exactitude financière, validation fiscale |
+| A06 | Restauration externe isolée et RTO/RPO mesurés |
+| A07–A09 | Parcours client, GPS réel et livraison externe qualifiée |
+| A10–A11 | Capacité sur cible, recette navigateur et accessibilité |
+| A12 | Registre signé des preuves par SHA, décision GO/NO-GO humaine |
+
+Les preuves doivent mentionner environnement, date, SHA, scénario, résultat et limites. Pas de crédit de maturité pour un test seulement écrit ou une simulation. NO-GO commercial tant qu'un bloqueur critique subsiste.
