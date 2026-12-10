@@ -28,4 +28,4 @@ export function removeReceipt(storage:Pick<Storage,'getItem'|'setItem'|'removeIt
   }else storage.setItem(OUTBOX_KEY,JSON.stringify({scope,items}));
 }
 export function clearOutbox(storage:Pick<Storage,'removeItem'>){storage.removeItem(OUTBOX_KEY);}
-export function retryableReceiptStatus(status:number){return status===408||status===429||status>=500;}
+export function retryableReceiptStatus(status:number){return status===408||status===429||(Number.isInteger(status)&&status>=500&&status<=599);}
