@@ -54,6 +54,9 @@ test('missions: assignment, isolation, proof, cancellation, idempotent completio
     expect(proof?.recipient).toBe('Recipient');
     expect(proof?.completedAt).not.toBeNull();
     expect((await operationalFeed(o)).map(e=>e.message)).toEqual(['Remise confirmée']);
+    const replayFeed=await operationalFeed(o);
+    expect(new Set(replayFeed.map(e=>e.id)).size).toBe(replayFeed.length);
+    expect(replayFeed.filter(e=>e.message==='Remise confirmée')).toHaveLength(1);
     await restricted.$transaction(async tx=>{
       await tx.$queryRaw`SELECT set_config('gl.organization_id',${orgs[0]},true),set_config('gl.collector_id',${o.accountId},true)`;
       expect(await tx.mission.count()).toBe(1);
