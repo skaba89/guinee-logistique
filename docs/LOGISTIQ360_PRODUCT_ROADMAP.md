@@ -56,3 +56,7 @@ Issues #146 à #157 : chaque lot conserve son statut ouvert tant que ses critèr
 | A12 | Registre signé des preuves par SHA, décision GO/NO-GO humaine |
 
 Les preuves doivent mentionner environnement, date, SHA, scénario, résultat et limites. Pas de crédit de maturité pour un test seulement écrit ou une simulation. NO-GO commercial tant qu'un bloqueur critique subsiste.
+
+## Qualification de la campagne d’intégration fonctionnelle
+
+Les incréments A01C à A12B ne clôturent pas automatiquement les tickets #146–#157. Avant une activation WMS, vérifier sous rôle restreint la réception, la sortie, le transfert, le rejeu identique et concurrent, le refus inter-tenant et le rollback. Avant qualification TMS, vérifier confirmation, annulation et refus de version obsolète par API et navigateur. MFA complet, persistance offline durable, opérateurs Mobile Money, notifications externes, GPS terrain et PRA externe restent soumis à leurs propres preuves. Une mesure de durée de restauration isolée ne vaut pas RTO de production. Les statistiques sur registres plafonnés ne sont pas des agrégats globaux. Aucun GO commercial sans dossier consolidé et validation humaine.
