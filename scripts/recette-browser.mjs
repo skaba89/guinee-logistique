@@ -97,10 +97,11 @@ try {
         noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
         fieldsVisible: fields.every(el => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right <= window.innerWidth + 1),
         passwordMasked: fields[2]?.type === 'password',
+        fieldsEnabled: fields.every(el => el && !el.disabled),
         submitPresent: !!form?.querySelector('button[type="submit"]')
       };
     })()`);
-    assert.deepEqual(layout, {noOverflow:true, fieldsVisible:true, passwordMasked:true, submitPresent:true}, 'Login layout at ' + width + 'px');
+    assert.deepEqual(layout, {noOverflow:true, fieldsVisible:true, passwordMasked:true, fieldsEnabled:true, submitPresent:true}, 'Login layout at ' + width + 'px');
   }
   await cdp('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
   const adminToken = await session('ci-admin@example.invalid');
