@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+started=$SECONDS
 file="${1:-}"
 [[ -f "$file" && -f "$file.sha256" ]] || { echo "Usage: bash scripts/verify-restore.sh path/to/backup.dump" >&2; exit 2; }
 read -r expected _ < "$file.sha256"
@@ -21,4 +22,5 @@ docker exec -i "$container" psql -U postgres -d gl_restore_test -v ON_ERROR_STOP
 docker exec -i "$container" pg_restore -U postgres -d gl_restore_test --exit-on-error < "$file"
 docker exec "$container" psql -U postgres -d gl_restore_test -v ON_ERROR_STOP=1 -Atc 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL' | grep -Eq '^[1-9][0-9]*$'
 docker exec "$container" psql -U postgres -d gl_restore_test -v ON_ERROR_STOP=1 -Atc "SELECT 'organizations=' || count(*) FROM \"Organization\"; SELECT 'admins=' || count(*) FROM \"Membership\" WHERE role='admin';"
+echo "restore_elapsed_seconds=$((SECONDS-started))"
 echo "Restauration isolée réussie"
