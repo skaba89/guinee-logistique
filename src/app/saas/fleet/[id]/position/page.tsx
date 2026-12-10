@@ -24,6 +24,8 @@ export default async function Position({params}:{params:Promise<{id:string}>}){
   <p className="text-sm">Dernière observation enregistrée, et non position en temps réel. Aucune coordonnée n’est envoyée à un service cartographique externe.</p>
   <section className="space-y-3 rounded-2xl border p-5">
    <h2 className="text-lg font-semibold">Fraîcheur : {labels[result.freshness]}</h2>
+   {result.freshness==='stale'&&<p role="status" className="rounded border p-3">Position ancienne : ne pas utiliser pour confirmer une présence actuelle.</p>}
+   {result.freshness==='delayed'&&<p role="status" className="rounded border p-3">Transmission retardée : vérifier la dernière observation avant toute décision.</p>}
    {position?<dl className="grid gap-4 sm:grid-cols-2">{[{label:'Latitude',value:position.latitude.toFixed(5)},{label:'Longitude',value:position.longitude.toFixed(5)},{label:'Observation UTC',value:position.observedAt},{label:'Vitesse observée',value:position.speedKmh===null?'Non renseignée':position.speedKmh+' km/h'},{label:'Précision',value:position.accuracyMeters===null?'Non renseignée':position.accuracyMeters+' m'}].map(item=><div key={item.label} className="min-w-0 rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><dt className="text-sm">{item.label}</dt><dd className="mt-1 break-words font-medium tabular-nums">{item.value}</dd></div>)}</dl>:<p role="status">Aucune position GPS valide enregistrée.</p>}
   </section>
   <p className="text-xs">La fraîcheur est calculée lors du chargement. Le statut administratif du véhicule ne prouve pas son déplacement.</p>
