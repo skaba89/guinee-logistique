@@ -414,3 +414,17 @@ test('vehicle registry input normalizes plates and rejects unsafe or ambiguous v
     expect(vehicleInput.safeParse({...valid,...invalid}).success).toBe(false);
   }
 });
+
+
+test('transport reservation must match tenant, resources and full time window',async()=>{
+ const {reservationMatches}=await import('../../../src/lib/saas-transport-reservation');
+ const order={organizationId:'org-a',pickupFrom:new Date(1000),deliveryUntil:new Date(3000)};
+ const selection={vehicleId:'v1',driverId:'d1'};
+ const reservation={organizationId:'org-a',...selection,startsAt:new Date(1000),endsAt:new Date(3000)};
+ expect(reservationMatches(order,reservation,selection)).toBe(true);
+ expect(reservationMatches(order,{...reservation,organizationId:'org-b'},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,endsAt:new Date(2999)},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,startsAt:new Date(1001)},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,driverId:'d2'},selection)).toBe(false);
+ expect(reservationMatches(order,{...reservation,startsAt:new Date(NaN)},selection)).toBe(false);
+});
