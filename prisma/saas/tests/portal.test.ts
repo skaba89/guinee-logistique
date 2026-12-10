@@ -92,3 +92,17 @@ test('parcel lifecycle, portal customer isolation and revoked access', async()=>
     await admin.$disconnect();await restricted.$disconnect();
   }
 },30000);
+
+
+test('GPS freshness uses exact thresholds and rejects future or invalid timestamps',async()=>{
+ const {gpsFreshness}=await import('../../../src/lib/saas-gps-freshness');
+ const now=new Date('2026-12-10T12:00:00Z');
+ const at=(age:number)=>new Date(now.getTime()-age);
+ expect(gpsFreshness(null,now)).toBe('unknown');
+ expect(gpsFreshness(at(-1),now)).toBe('unknown');
+ expect(gpsFreshness(new Date(NaN),now)).toBe('unknown');
+ expect(gpsFreshness(at(300000),now)).toBe('recent');
+ expect(gpsFreshness(at(300001),now)).toBe('delayed');
+ expect(gpsFreshness(at(3600000),now)).toBe('delayed');
+ expect(gpsFreshness(at(3600001),now)).toBe('stale');
+});
