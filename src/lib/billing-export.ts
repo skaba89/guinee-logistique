@@ -42,7 +42,7 @@ export function billingPdf(document:BillingDocument&{lines:BillingLine[];organiz
 // Quote RFC-style cells; neutralize spreadsheet formulas before serialization.
 export function csvCell(value:string|number){
   let cell=String(value);
-  if(typeof value==='string'&&/^[\s\u0000-\u001f]*[=+\-@]/.test(cell))cell="'"+cell;
+  if(typeof value==='string'&&/^(?:[\t\r\n]|[\s\u0000-\u001f]*[=+\-@])/.test(cell))cell="'"+cell;
   return '"'+cell.replace(/"/g,'""')+'"';
 }
 export function billingCsv(documents:BillingDocument[]){
