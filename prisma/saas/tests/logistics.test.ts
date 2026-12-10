@@ -428,3 +428,5 @@ test('transport reservation must match tenant, resources and full time window',a
  expect(reservationMatches(order,{...reservation,driverId:'d2'},selection)).toBe(false);
  expect(reservationMatches(order,{...reservation,startsAt:new Date(NaN)},selection)).toBe(false);
 });
+
+test('reservation rejects empty tenant and resource identities',async()=>{const {reservationMatches}=await import('../../../src/lib/saas-transport-reservation');const order={organizationId:'',pickupFrom:new Date(1000),deliveryUntil:new Date(2000)};const selection={vehicleId:'',driverId:''};expect(reservationMatches(order,{organizationId:'',...selection,startsAt:new Date(1000),endsAt:new Date(2000)},selection)).toBe(false);});
