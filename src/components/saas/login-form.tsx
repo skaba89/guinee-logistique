@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 const fieldClass = 'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:border-slate-600 dark:bg-slate-950 dark:text-white';
 
 export default function LoginForm() {
+  const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (busy.current) return;
+    busy.current = true;
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError('');
@@ -21,10 +23,10 @@ export default function LoginForm() {
         body: JSON.stringify({ email: String(form.get('email')).trim(), password: form.get('password'), organizationId: String(form.get('organizationId')).trim() }),
       });
       if (response.ok) { window.location.replace('/saas'); return; }
-      setError(response.status === 429 ? 'Trop de tentatives. Réessayez dans 15 minutes.' : response.status === 401 ? 'Identifiants ou organisation incorrects.' : response.status === 400 ? 'Vérifiez les informations saisies.' : 'Connexion indisponible. Réessayez plus tard.');
+      setError(response.status === 429 ? 'Trop de tentatives. Réessayez dans 15 minutes.' : response.status === 401 ? 'Identifiants ou organisation incorrects.' : [400,413,415].includes(response.status) ? 'Vérifiez les informations saisies.' : 'Connexion indisponible. Réessayez plus tard.');
     } catch {
       setError('Connexion indisponible. Vérifiez votre réseau.');
-    } finally { setPending(false); }
+    } finally { busy.current = false; setPending(false); }
   }
 
   return <section aria-labelledby="login-title" className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 md:grid-cols-2">
@@ -54,7 +56,7 @@ export default function LoginForm() {
           <label htmlFor="login-password" className="block text-sm font-medium">Mot de passe</label>
           <div className="relative">
             <input id="login-password" className={fieldClass + ' pr-24'} name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} />
-            <button type="button" aria-controls="login-password" className="absolute inset-y-0 right-2 rounded-lg px-2 text-sm font-medium text-teal-800 focus-visible:outline-2 dark:text-teal-300" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Masquer' : 'Afficher'}</button>
+            <button type="button" aria-controls="login-password" aria-pressed={showPassword} className="absolute inset-y-0 right-2 rounded-lg px-2 text-sm font-medium text-teal-800 focus-visible:outline-2 dark:text-teal-300" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Masquer' : 'Afficher'}</button>
           </div>
         </div>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}</p>}
