@@ -29,6 +29,7 @@ const cases = [
   ['/billing', other, d => d.totals.invoiced === '0'],
 ];
 const results = [];
+const routeResults = new Map();
 const ids = new Set();
 async function probe(index) {
   const [path, cookie, verify] = cases[index % cases.length];
@@ -41,11 +42,14 @@ async function probe(index) {
   assert.ok(id && !ids.has(id), 'Missing or repeated request ID');
   ids.add(id);
   assert.ok(verify((await res.json()).data), 'Unexpected data or tenant isolation failure: ' + path);
-  results.push(performance.now() - start);
+  const elapsed=performance.now()-start;
+  results.push(elapsed);
+  const bucket=routeResults.get(path)??[];bucket.push(elapsed);routeResults.set(path,bucket);
 }
 // Warm all routes before measurement.
 for (let i = 0; i < cases.length; i++) await probe(i);
 results.length = 0;
+routeResults.clear();
 let next = 0;
 const start = performance.now();
 await Promise.all(Array.from({length: 8}, async () => {
@@ -57,7 +61,7 @@ const percentile = p => Math.round(results[Math.ceil(results.length * p) - 1]);
 const report = {requests: results.length, concurrency: 8, failures: 0,
   p50Ms: percentile(.5), p95Ms: percentile(.95), maxMs: percentile(1),
   requestsPerSecond: Math.round(results.length / (duration / 1000) * 10) / 10};
-console.log(JSON.stringify(report));
+console.log(JSON.stringify({...report,routes:[...routeResults].map(([path,values])=>{values.sort((a,b)=>a-b);return {path,requests:values.length,p95Ms:Math.round(values[Math.ceil(values.length*.95)-1])};})}));
 assert.equal(report.requests, 120);
 assert.equal(ids.size, 126, 'Every measured and warm-up request must have a unique ID');
 assert.ok(Number.isFinite(report.requestsPerSecond) && report.requestsPerSecond > 0, 'Invalid throughput measurement');
