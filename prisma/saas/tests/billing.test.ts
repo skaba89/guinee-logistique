@@ -218,3 +218,9 @@ test('commercial profile: tenant isolation and immutable seller snapshot',async(
     await admin.$disconnect();await restricted.$disconnect();
   }
 },30000);
+
+test('billing CSV escapes quotes and neutralizes spreadsheet formulas after whitespace',()=>{
+ expect(csvCell('a"b')).toBe('"a""b"');
+ for(const value of ['=1+1',' +1','\t@SUM(A1)','-1'])expect(csvCell(value)).toBe('"\''+value+'"');
+ expect(csvCell(-1)).toBe('"-1"');
+});
