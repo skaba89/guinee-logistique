@@ -21,6 +21,9 @@ export default async function MobilePayments(){
     <p>Mode manuel exclusivement. Aucun transfert, SMS ou appel opérateur n’est déclenché. Les demandes ne réservent pas le solde. Après réception réelle, enregistrer puis rapprocher le règlement dans la gestion commerciale avant de l’associer ici.</p>
     <MobileIntentForm kind="create" invoices={invoices}/>
     <h2 className="font-semibold">100 dernières demandes</h2>
+    <dl className="grid gap-3 sm:grid-cols-3">{(['pending','matched','cancelled'] as const).map(status=><div key={status} className="rounded-xl border p-4"><dt>{labels[status]}</dt><dd className="text-xl font-semibold tabular-nums">{overview.intents.filter(i=>i.status===status).length}</dd></div>)}</dl>
+    <p className="text-xs">Indicateurs calculés uniquement sur les demandes affichées.</p>
+    {overview.intents.length===0&&<p role="status">Aucune demande enregistrée.</p>}
     {overview.intents.map(i=><article key={i.id} className="space-y-2 border rounded p-3">
       <h3 className="font-semibold">{i.reference} · {labels[i.status]}</h3>
       <p>{i.document.invoiceNumber} · {i.document.customerName} · {i.provider==='orange_money'?'Orange Money':'MTN Mobile Money'} · {i.amount.toLocaleString('fr-FR')} GNF</p>
