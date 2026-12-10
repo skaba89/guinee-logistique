@@ -59,5 +59,8 @@ const report = {requests: results.length, concurrency: 8, failures: 0,
   requestsPerSecond: Math.round(results.length / (duration / 1000) * 10) / 10};
 console.log(JSON.stringify(report));
 assert.equal(report.requests, 120);
+assert.equal(ids.size, 126, 'Every measured and warm-up request must have a unique ID');
+assert.ok(Number.isFinite(report.requestsPerSecond) && report.requestsPerSecond > 0, 'Invalid throughput measurement');
+assert.ok(report.p50Ms <= report.p95Ms && report.p95Ms <= report.maxMs, 'Invalid latency percentiles');
 // Generous regression guard, not a production capacity/SLA claim.
 assert.ok(report.p95Ms < 5000 && report.maxMs < 15000, 'CI latency regression');
