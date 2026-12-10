@@ -224,3 +224,5 @@ test('billing CSV escapes quotes and neutralizes spreadsheet formulas after whit
  for(const value of ['=1+1',' +1','\t@SUM(A1)','-1'])expect(csvCell(value)).toBe('"\''+value+'"');
  expect(csvCell(-1)).toBe('"-1"');
 });
+
+test('CSV protects leading spreadsheet control characters',()=>{for(const value of ['\tplain','\rplain','\nplain'])expect(csvCell(value)).toBe('"\''+value+'"');expect(csvCell('plain')).toBe('"plain"');});
