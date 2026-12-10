@@ -41,3 +41,5 @@ test('offline queue rejects corrupted data and preserves another tenant queue',(
  clearOutbox(storage);
  expect(map.size).toBe(0);
 });
+
+test('offline retries only valid transient HTTP statuses',()=>{for(const status of [408,429,500,599])expect(retryableReceiptStatus(status)).toBe(true);for(const status of [400,401,409,499,500.5,600,Infinity,NaN])expect(retryableReceiptStatus(status)).toBe(false);});
