@@ -34,3 +34,5 @@ test('MFA challenge rejects invalid clocks and exact expiration',async()=>{
  expect(()=>newMfaChallenge(NaN)).toThrow();
  expect(()=>newMfaChallenge(-1)).toThrow();
 });
+
+test('MFA rejects corrupt persisted counters without incrementing attempts',()=>{const now=59000,secret=Buffer.from('12345678901234567890'),challenge=newMfaChallenge(now);for(const lastAcceptedCounter of [BigInt(-1),BigInt('9007199254740993')])expect(planMfaMutation({tokenHash:challenge.digest,expiresAt:challenge.expiresAt,consumedAt:null,attempts:0,lastAcceptedCounter},secret,{challenge:challenge.token,code:'287082'},now).status).toBe('reject');});
