@@ -10,7 +10,7 @@ export function planStockDeltas(input:unknown,balances:ReadonlyMap<string,bigint
  const changes:Array<{locationId:string;delta:bigint;before:bigint;after:bigint}>=[];
  for(const item of deltas){
   const before=balances.get(item.locationId)??BigInt('0');
-  if(before<BigInt('0')||before>MAX_STOCK)return {status:'invalid_balance'} as const;
+  if(typeof before!=='bigint'||before<BigInt('0')||before>MAX_STOCK)return {status:'invalid_balance'} as const;
   const after=before+item.delta;
   if(after<BigInt('0'))return {status:'insufficient_stock'} as const;
   if(after>MAX_STOCK)return {status:'overflow'} as const;
