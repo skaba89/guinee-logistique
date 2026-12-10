@@ -14,6 +14,7 @@ export function saveReceipt(storage:Pick<Storage,'getItem'|'setItem'>,scope:stri
   const raw=storage.getItem(OUTBOX_KEY);
   if(raw&&(JSON.parse(raw) as Outbox).scope!==scope)throw new Error('Une autre session possède des confirmations locales. Reconnectez-vous avec ce compte ou déconnectez-vous pour les effacer.');
   const items=readOutbox(storage,scope);
+  if(raw){const stored=JSON.parse(raw) as Outbox;if(!Array.isArray(stored.items)||stored.items.length!==items.length)throw new Error('File locale invalide. Vérifiez les confirmations avant de les effacer.');}
   const previous=items.find(item=>item.missionId===receipt.missionId);
   if(previous&&(previous.recipient!==receipt.recipient||previous.note!==receipt.note))throw new Error('Une confirmation différente est déjà en attente pour cette mission.');
   if(previous)return;
