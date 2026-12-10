@@ -13,6 +13,7 @@ export function evaluateMfaVerification(record:{tokenHash:string;expiresAt:Date;
  const digest=challengeDigest(parsed.data.challenge);
  if(!digest||digest!==record.tokenHash||record.consumedAt!==null||!isChallengeCurrent(record.expiresAt,nowMs)||!Number.isInteger(record.attempts)||record.attempts<0||record.attempts>=5)return {status:'invalid'} as const;
  const previous=record.lastAcceptedCounter===null?null:Number(record.lastAcceptedCounter);
+ if(previous!==null&&(!Number.isSafeInteger(previous)||previous<0))return {status:'invalid'} as const;
  const counter=matchTotpCounter(secret,parsed.data.code,nowMs,previous);
  if(counter===null)return {status:'invalid_code'} as const;
  return {status:'accepted',counter:BigInt(counter)} as const;
