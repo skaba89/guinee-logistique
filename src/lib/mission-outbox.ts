@@ -22,7 +22,13 @@ export function saveReceipt(storage:Pick<Storage,'getItem'|'setItem'>,scope:stri
   storage.setItem(OUTBOX_KEY,JSON.stringify({scope,items:[...items,receipt]}));
 }
 export function removeReceipt(storage:Pick<Storage,'getItem'|'setItem'|'removeItem'>,scope:string,id:string){
-  const items=readOutbox(storage,scope).filter(item=>item.missionId!==id);
+  const raw=storage.getItem(OUTBOX_KEY);
+  if(!raw)return;
+  const stored=JSON.parse(raw) as Outbox;
+  if(stored?.scope!==scope)return;
+  const current=readOutbox(storage,scope);
+  if(!Array.isArray(stored.items)||stored.items.length!==current.length)throw new Error('File locale invalide : aucune confirmation supprimée.');
+  const items=current.filter(item=>item.missionId!==id);
   if(!items.length){
     // Never remove the queue of another account.
     if(readOutbox(storage,scope).length)storage.removeItem(OUTBOX_KEY);
