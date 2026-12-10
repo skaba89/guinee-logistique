@@ -26,3 +26,18 @@ test('outbox is scoped, bounded, deduplicated, conflict-safe and erasable',()=>{
   expect(retryableReceiptStatus(409)).toBe(false);
   expect(retryableReceiptStatus(403)).toBe(false);
 });
+
+test('offline queue rejects corrupted data and preserves another tenant queue',()=>{
+ const map=new Map<string,string>();
+ const storage={getItem:(key:string)=>map.get(key)??null,setItem:(key:string,value:string)=>{map.set(key,value);},removeItem:(key:string)=>{map.delete(key);}};
+ const scope=receiptScope('account','org-a'),other=receiptScope('account','org-b');
+ saveReceipt(storage,scope,{missionId:'m1',recipient:'Receiver'});
+ const key=[...map.keys()][0];
+ removeReceipt(storage,other,'m1');
+ expect(readOutbox(storage,scope)).toHaveLength(1);
+ map.set(key,'{broken');
+ expect(readOutbox(storage,scope)).toEqual([]);
+ expect(()=>saveReceipt(storage,scope,{missionId:'m2',recipient:'Receiver'})).toThrow();
+ clearOutbox(storage);
+ expect(map.size).toBe(0);
+});
