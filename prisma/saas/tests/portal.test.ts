@@ -109,3 +109,5 @@ test('GPS freshness uses exact thresholds and rejects future or invalid timestam
  expect(gpsFreshness(at(3600000),now)).toBe('delayed');
  expect(gpsFreshness(at(3600001),now)).toBe('stale');
 });
+
+test('GPS freshness fails closed on malformed runtime date values',async()=>{const {gpsFreshness}=await import('../../../src/lib/saas-gps-freshness');expect(gpsFreshness('invalid' as unknown as Date,new Date())).toBe('unknown');expect(gpsFreshness(new Date(),null as unknown as Date)).toBe('unknown');});
