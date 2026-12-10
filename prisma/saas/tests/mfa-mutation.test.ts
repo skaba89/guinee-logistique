@@ -21,3 +21,16 @@ test('MFA mutation rejects expired and divergent challenges and bounds final att
  expect(planMfaMutation(record,secret,{...input,challenge:newMfaChallenge(now).token},now).status).toBe('reject');
  expect(planMfaMutation({...record,lastAcceptedCounter:BigInt(1)},secret,input,now).status).not.toBe('consume');
 });
+
+
+test('MFA challenge rejects invalid clocks and exact expiration',async()=>{
+ const {isChallengeCurrent,MFA_CHALLENGE_TTL_MS,challengeDigest}=await import('../../../src/lib/saas-mfa-challenge');
+ const now=1000000,challenge=newMfaChallenge(now);
+ expect(challengeDigest(challenge.token)).toBe(challenge.digest);
+ expect(challengeDigest(challenge.token+'=')).toBeNull();
+ expect(isChallengeCurrent(challenge.expiresAt,now)).toBe(true);
+ expect(isChallengeCurrent(challenge.expiresAt,now-1)).toBe(false);
+ expect(isChallengeCurrent(challenge.expiresAt,now+MFA_CHALLENGE_TTL_MS)).toBe(false);
+ expect(()=>newMfaChallenge(NaN)).toThrow();
+ expect(()=>newMfaChallenge(-1)).toThrow();
+});
