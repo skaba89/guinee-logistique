@@ -19,3 +19,16 @@ test('stock transfer conserves quantity and rejects insufficient stock or overfl
  expect(planStockDeltas(move,new Map([['a',BigInt('2')]])).status).toBe('insufficient_stock');
  expect(planStockDeltas(move,new Map([['a',BigInt('5')],['b',MAX_STOCK]])).status).toBe('overflow');
 });
+
+
+test('receipt and issue enforce exact stock boundaries without mutating input',async()=>{
+ const {planStockDeltas,MAX_STOCK}=await import('../../../src/lib/saas-stock-deltas');
+ const balances=new Map([['a',BigInt(1)]]);
+ const base={eventId:'boundary-1',sku:'SKU-1',quantity:1};
+ const result=planStockDeltas({...base,kind:'issue',sourceId:'a'},balances);
+ expect(result.status).toBe('accepted');
+ if(result.status==='accepted')expect(result.changes[0].after).toBe(BigInt(0));
+ expect(balances.get('a')).toBe(BigInt(1));
+ expect(planStockDeltas({...base,kind:'receipt',destinationId:'a'},new Map([['a',MAX_STOCK]])).status).toBe('overflow');
+ expect(planStockDeltas({...base,kind:'issue',sourceId:'a'},new Map([['a',BigInt(-1)]])).status).toBe('invalid_balance');
+});
