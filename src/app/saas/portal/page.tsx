@@ -4,6 +4,7 @@ import { pageSession } from '@/lib/saas-page';
 import { portalShipments } from '@/lib/saas-logistics';
 import Unavailable from '@/components/saas/unavailable';
 
+const labels:Record<string,string>={draft:'Brouillon',confirmed:'Confirmée',in_transit:'En transit',delivered:'Livrée',cancelled:'Annulée'};
 export default async function Portal(){
   const session=await pageSession();
   if(session.status==='anonymous')redirect('/saas/login');
@@ -14,15 +15,16 @@ export default async function Portal(){
   return <section className="space-y-5">
     <Link href="/saas" prefetch={false} className="underline text-teal-600">Retour à mon espace</Link>
     <h1 className="text-2xl font-bold">Mes expéditions</h1>
-    <p>Derniers statuts enregistrés. Actualisez la page pour consulter les mises à jour.</p>
+    <p>{shipments.length} expédition(s) affichée(s), maximum 100. Derniers statuts enregistrés. Actualisez la page pour consulter les mises à jour.</p>
     {shipments.length===0 && <p>Aucune expédition accessible.</p>}
     {shipments.map(shipment=><article key={shipment.trackingNumber} className="rounded border p-4 space-y-3">
       <h2 className="font-semibold">{shipment.trackingNumber}</h2>
-      <p>{shipment.origin} → {shipment.destination} · {shipment.status}</p>
+      <p>{shipment.origin} → {shipment.destination} · {labels[shipment.status]??'Statut inconnu'}</p>
       <h3 className="font-semibold">Colis</h3>
+      {shipment.parcels.length===0&&<p>Aucun colis enregistré.</p>}
       <ul>{shipment.parcels.map(parcel=><li key={parcel.barcode}>{parcel.barcode} · {parcel.description} · {parcel.weightGrams} g</li>)}</ul>
       <h3 className="font-semibold">Historique</h3>
-      <ol>{shipment.events.map((event,index)=><li key={index}>{event.status} · {event.createdAt.toISOString()}</li>)}</ol>
+      <ol>{shipment.events.map((event,index)=><li key={index}>{labels[event.status]??'Statut inconnu'} · <time dateTime={event.createdAt.toISOString()}>{event.createdAt.toISOString()}</time></li>)}</ol>
     </article>)}
   </section>;
 }
