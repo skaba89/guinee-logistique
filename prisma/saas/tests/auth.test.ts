@@ -418,3 +418,5 @@ test('TMS reservation must match tenant, resources and full order window',async(
  expect(reservationMatches(order,{...reservation,driverId:'other'},selection)).toBe(false);
  expect(reservationMatches(order,{...reservation,endsAt:order.pickupFrom},selection)).toBe(false);
 });
+
+test('login rejects oversized and malformed JSON before authentication',async()=>{const origin='https://saas.example.invalid';process.env.SAAS_AUTH_ENABLED='true';process.env.SAAS_PUBLIC_ORIGIN=origin;const send=(body:string,contentType='application/json')=>loginRoute(new NextRequest(origin+'/api/saas/auth/login',{method:'POST',headers:{origin,'content-type':contentType},body}));expect((await send(JSON.stringify({password:'x'.repeat(3000)}))).status).toBe(413);expect((await send('{broken')).status).toBe(400);expect((await send('{}','application/json-invalid')).status).toBe(415);});
