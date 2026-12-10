@@ -32,3 +32,5 @@ test('receipt and issue enforce exact stock boundaries without mutating input',a
  expect(planStockDeltas({...base,kind:'receipt',destinationId:'a'},new Map([['a',MAX_STOCK]])).status).toBe('overflow');
  expect(planStockDeltas({...base,kind:'issue',sourceId:'a'},new Map([['a',BigInt(-1)]])).status).toBe('invalid_balance');
 });
+
+test('stock planner rejects malformed persisted balance types',async()=>{const {planStockDeltas}=await import('../../../src/lib/saas-stock-deltas');const balances=new Map([['a',1]]) as unknown as ReadonlyMap<string,bigint>;expect(planStockDeltas({kind:'receipt',eventId:'type-guard',sku:'SKU-1',quantity:1,destinationId:'a'},balances).status).toBe('invalid_balance');});
