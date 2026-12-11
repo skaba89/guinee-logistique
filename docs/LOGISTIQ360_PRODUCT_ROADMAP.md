@@ -66,3 +66,7 @@ Les incréments A01C à A12B ne clôturent pas automatiquement les tickets #146�
 Baseline de travail : `5d073f8def18084ff07290b92c87301d681e3475`. CI de la PR #191 relancée avec succès (48655743168). Ne pas assimiler cette preuve à une qualification commerciale.
 
 Pour chaque ticket #146–#157, enregistrer le SHA intégré, le scénario testé, le lien CI, les résultats terrain éventuels et les limites. Les preuves bloquantes restent : MFA complet, WMS activé en recette isolée, TMS réservation transactionnelle, offline durable, restauration externe, GPS terrain, notifications externes et conformité fiscale. La recette concurrente de rejeu ne constitue pas un benchmark de capacité de production. Aucune clôture de ticket sans validation de son périmètre complet.
+
+## Qualification Enterprise A01E–A12D
+
+Base de référence : `4f94e94afb0fed272ae8bb9a796b9a8ba8a5f3b8`, CI #393 réussie. Les nouveaux incréments exigent une qualification indépendante par SHA. Aucun score supplémentaire sans résultat observable. Les contrats préparatoires de lecture WMS, historique GPS et réessai de notifications ne sont pas des services opérationnels. Les accès opérateurs, secrets de recette externe et validation fiscale demeurent des prérequis distincts. Aucune activation ni fusion automatique.
