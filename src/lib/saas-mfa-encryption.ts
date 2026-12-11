@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 // Server-side envelope. Key management is external; no fallback key.
 // Bind ciphertext to the account and purpose to prevent record substitution.
 function aad(accountId: string): Buffer {
-  if (!accountId || accountId.length > 128) throw new Error('Invalid MFA context');
+  if (typeof accountId !== 'string' || !accountId.trim() || accountId.length > 128) throw new Error('Invalid MFA context');
   return Buffer.from(JSON.stringify(['gl-mfa-totp-v1', accountId]), 'utf8');
 }
 function validateKey(key: Buffer) {
