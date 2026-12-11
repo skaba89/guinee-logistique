@@ -19,7 +19,7 @@ export function qualifyTransportPlanning(order:{status:string;version:number;pic
  const parsed=transportPlanningInput.safeParse(input);
  if(!parsed.success)return 'invalid' as const;
  const data=parsed.data;
- if(order.version!==data.version)return 'conflict' as const;
+ if(!Number.isSafeInteger(order.version)||order.version<0||order.version!==data.version)return 'conflict' as const;
  if(order.status!=='confirmed')return 'invalid_status' as const;
  const start=Date.parse(data.startsAt),end=Date.parse(data.endsAt),pickup=order.pickupFrom.getTime(),delivery=order.deliveryUntil.getTime();
  if(!Number.isFinite(pickup)||!Number.isFinite(delivery)||pickup>delivery||start>pickup||end<delivery)return 'window_not_covered' as const;
