@@ -18,12 +18,13 @@ export default async function Portal(){
     <p>{shipments.length} expédition(s) affichée(s), maximum 100. Derniers statuts enregistrés. Actualisez la page pour consulter les mises à jour.</p>
     {shipments.length===0 && <p>Aucune expédition accessible.</p>}
     {shipments.map(shipment=><article key={shipment.trackingNumber} className="rounded border p-4 space-y-3">
-      <h2 className="font-semibold">{shipment.trackingNumber}</h2>
+      <h2 className="font-semibold break-all">{shipment.trackingNumber}</h2><p className="text-sm">Création : <time dateTime={shipment.createdAt.toISOString()}>{shipment.createdAt.toISOString()}</time></p>
       <p>{shipment.origin} → {shipment.destination} · {labels[shipment.status]??'Statut inconnu'}</p>
       <h3 className="font-semibold">Colis</h3>
       {shipment.parcels.length===0&&<p>Aucun colis enregistré.</p>}
       <ul>{shipment.parcels.map(parcel=><li key={parcel.barcode}>{parcel.barcode} · {parcel.description} · {parcel.weightGrams} g</li>)}</ul>
       <h3 className="font-semibold">Historique</h3>
+      {shipment.status==='delivered'&&<p className="rounded border p-3 text-sm">Livraison enregistrée dans le système. Cet historique ne constitue pas un justificatif signé.</p>}
       <ol>{shipment.events.map((event,index)=><li key={index}>{labels[event.status]??'Statut inconnu'} · <time dateTime={event.createdAt.toISOString()}>{event.createdAt.toISOString()}</time></li>)}</ol>
     </article>)}
   </section>;
