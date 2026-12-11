@@ -76,6 +76,7 @@ const transit = await data(ship, { cookie: admin });
 assert.equal(transit.status, 'in_transit');
 const delivery = await post(ship + '/missions', { version: transit.version, assigneeId: 'recipe-driver', kind: 'delivery', address: 'Kindia' });
 await post('/missions/' + delivery.id + '/complete', { recipient: 'Recipient', note: 'Received' }, 200, driver);
+await Promise.all(Array.from({length:4},()=>post('/missions/' + delivery.id + '/complete', { recipient: 'Recipient', note: 'Received' }, 200, driver)));
 const delivered = await data(ship, { cookie: admin });
 assert.equal(delivered.status, 'delivered');
 assert.deepEqual(delivered.events.map(e => e.status), ['draft', 'confirmed', 'in_transit', 'delivered']);
