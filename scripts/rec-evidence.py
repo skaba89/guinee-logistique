@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only deployment evidence. Does not authorize production."""
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -33,10 +34,10 @@ def main():
         checks["https_health_ready"] = False
         checks["containers_healthy"] = False
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-    checks["git_revision_known"] = commit.returncode == 0
+    checks["git_revision_known"] = commit.returncode == 0 and bool(re.fullmatch(r"[0-9a-f]{40}", commit.stdout.strip()))
     passed = all(checks.values())
     print(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(), "environment": "rec",
-                      "checkout_revision": commit.stdout.strip() if commit.returncode == 0 else None,
+                      "checkout_revision": commit.stdout.strip() if checks["git_revision_known"] else None,
                       "technical_status": "PASS" if passed else "FAIL", "checks": checks,
                       "production_authorized": False,
                       "remaining": ["business_acceptance", "external_backup_restore", "external_alert_test",
