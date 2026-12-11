@@ -2,6 +2,7 @@
 # Explicit REC-only transfer; no scheduler or production activation.
 set -euo pipefail
 umask 077
+started=$SECONDS
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 [[ $# == 2 ]] || { echo "Usage: bash scripts/offsite-backup.sh rec-crypt:relative/path backups/rec/file.dump" >&2; exit 2; }
@@ -29,4 +30,5 @@ rclone copyto "$remote/$base.sha256" "$tmp/$base.sha256"
 cmp -s "$file" "$tmp/$base"
 cmp -s "$file.sha256" "$tmp/$base.sha256"
 bash scripts/verify-restore.sh "$tmp/$base"
+echo "offsite_roundtrip_elapsed_seconds=$((SECONDS-started))"
 echo "REC encrypted transfer and isolated restoration verified"
