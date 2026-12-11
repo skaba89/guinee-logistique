@@ -11,6 +11,7 @@ export function readOutbox(storage:Pick<Storage,'getItem'>,scope:string):Receipt
   }catch{return [];}
 }
 export function saveReceipt(storage:Pick<Storage,'getItem'|'setItem'>,scope:string,receipt:Receipt){
+  if(typeof receipt.missionId!=='string'||!receipt.missionId.trim()||receipt.missionId.length>128||typeof receipt.recipient!=='string'||!receipt.recipient.trim()||receipt.recipient.length>150||(receipt.note!==undefined&&(typeof receipt.note!=='string'||receipt.note.length>500)))throw new Error('Confirmation locale invalide.');
   const raw=storage.getItem(OUTBOX_KEY);
   if(raw&&(JSON.parse(raw) as Outbox).scope!==scope)throw new Error('Une autre session possède des confirmations locales. Reconnectez-vous avec ce compte ou déconnectez-vous pour les effacer.');
   const items=readOutbox(storage,scope);
