@@ -60,3 +60,9 @@ Les preuves doivent mentionner environnement, date, SHA, scénario, résultat et
 ## Qualification de la campagne d’intégration fonctionnelle
 
 Les incréments A01C à A12B ne clôturent pas automatiquement les tickets #146–#157. Avant une activation WMS, vérifier sous rôle restreint la réception, la sortie, le transfert, le rejeu identique et concurrent, le refus inter-tenant et le rollback. Avant qualification TMS, vérifier confirmation, annulation et refus de version obsolète par API et navigateur. MFA complet, persistance offline durable, opérateurs Mobile Money, notifications externes, GPS terrain et PRA externe restent soumis à leurs propres preuves. Une mesure de durée de restauration isolée ne vaut pas RTO de production. Les statistiques sur registres plafonnés ne sont pas des agrégats globaux. Aucun GO commercial sans dossier consolidé et validation humaine.
+
+## Registre de qualification — consolidation du 11 décembre
+
+Baseline de travail : `5d073f8def18084ff07290b92c87301d681e3475`. CI de la PR #191 relancée avec succès (48655743168). Ne pas assimiler cette preuve à une qualification commerciale.
+
+Pour chaque ticket #146–#157, enregistrer le SHA intégré, le scénario testé, le lien CI, les résultats terrain éventuels et les limites. Les preuves bloquantes restent : MFA complet, WMS activé en recette isolée, TMS réservation transactionnelle, offline durable, restauration externe, GPS terrain, notifications externes et conformité fiscale. La recette concurrente de rejeu ne constitue pas un benchmark de capacité de production. Aucune clôture de ticket sans validation de son périmètre complet.
