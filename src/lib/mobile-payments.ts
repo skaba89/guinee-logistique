@@ -40,7 +40,11 @@ export function closeMobileIntent(identity:Identity,id:string,input:z.infer<type
       if(!payment||!payment.reconciliation||payment.mobileIntent||payment.amount!==intent.amount||payment.method!==intent.provider||payment.documentId!==intent.documentId)throw new LogisticsError(409,'Règlement rapproché incompatible ou déjà utilisé');
     }
     const changed=await tx.mobilePaymentIntent.updateMany({where:{...where,status:'pending'},data:{status,paymentId,closedAt:new Date(),closedById:identity.accountId}});
-    if(changed.count!==1)throw new LogisticsError(409,'Demande déjà clôturée');
+    if(changed.count!==1){
+      const latest=await tx.mobilePaymentIntent.findFirstOrThrow({where});
+      if(latest.status===status&&latest.paymentId===paymentId)return latest;
+      throw new LogisticsError(409,'Demande déjà clôturée');
+    }
     return tx.mobilePaymentIntent.findFirstOrThrow({where});
   }).catch(duplicate);
 }
