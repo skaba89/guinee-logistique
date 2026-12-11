@@ -19,3 +19,9 @@ export function planStockDeltas(input:unknown,balances:ReadonlyMap<string,bigint
  return {status:'accepted',changes} as const;
 }
 // Caller must load balances for the same tenant and SKU under locks and commit all deltas with the journal.
+
+// Exact quantities for JSON transport; never cast PostgreSQL bigint to Number.
+export function serializeStockBalance(row:{locationId:string;sku:string;quantity:bigint}){
+ if(typeof row.quantity!=='bigint'||row.quantity<BigInt(0)||row.quantity>MAX_STOCK)throw new Error('Invalid stock balance');
+ return {locationId:row.locationId,sku:row.sku,quantity:row.quantity.toString()};
+}
