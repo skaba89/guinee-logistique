@@ -37,6 +37,7 @@ export function closeMobileIntent(identity:Identity,id:string,input:z.infer<type
     if(intent.status!=='pending')throw new LogisticsError(409,'Demande déjà clôturée');
     if(paymentId){
       const payment=await tx.billingPayment.findUnique({where:{organizationId_id:{organizationId,id:paymentId}},include:{reconciliation:true,mobileIntent:true}});
+      if(payment?.mobileIntent?.id===id){const latest=await tx.mobilePaymentIntent.findFirstOrThrow({where});if(latest.status==='matched'&&latest.paymentId===paymentId)return latest;}
       if(!payment||!payment.reconciliation||payment.mobileIntent||payment.amount!==intent.amount||payment.method!==intent.provider||payment.documentId!==intent.documentId)throw new LogisticsError(409,'Règlement rapproché incompatible ou déjà utilisé');
     }
     const changed=await tx.mobilePaymentIntent.updateMany({where:{...where,status:'pending'},data:{status,paymentId,closedAt:new Date(),closedById:identity.accountId}});
