@@ -51,6 +51,8 @@ await post('/customers', { name: 'Rejected' }, 403, viewer);
 await request(api + '/billing', { cookie: client, status: 403 });
 const customer = await post('/customers', { name: 'Private customer' });
 const orderResult=await post('/transport-orders',{customerId:customer.id,eventId:'RECIPE-TMS-1',origin:'Conakry',destination:'Kindia',pickupFrom:'2027-01-01T08:00:00Z',pickupUntil:'2027-01-01T10:00:00Z',deliveryUntil:'2027-01-01T18:00:00Z',weightKg:500});
+const orderReplays=await Promise.all(Array.from({length:4},()=>post('/transport-orders',{customerId:customer.id,eventId:'RECIPE-TMS-1',origin:'Conakry',destination:'Kindia',pickupFrom:'2027-01-01T08:00:00Z',pickupUntil:'2027-01-01T10:00:00Z',deliveryUntil:'2027-01-01T18:00:00Z',weightKg:500},200)));
+assert.ok(orderReplays.every(order=>order.id===orderResult.id),'Concurrent replay must return the same order');
 const orderPath='/transport-orders/'+orderResult.id;
 await request(api+orderPath,{cookie:other,method:'PATCH',body:{version:0,status:'confirmed'},status:404});
 const orderConfirmed=await data(orderPath,{cookie:admin,method:'PATCH',body:{version:0,status:'confirmed'}});
