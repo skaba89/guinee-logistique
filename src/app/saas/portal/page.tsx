@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { pageSession } from '@/lib/saas-page';
 import { portalShipments } from '@/lib/saas-logistics';
+import PrintSummary from '@/components/saas/print-summary';
 import Unavailable from '@/components/saas/unavailable';
 
 const labels:Record<string,string>={draft:'Brouillon',confirmed:'Confirmée',in_transit:'En transit',delivered:'Livrée',cancelled:'Annulée'};
@@ -14,7 +15,7 @@ export default async function Portal(){
   try{shipments=await portalShipments(session.identity);}catch{return <Unavailable/>;}
   return <section className="space-y-5">
     <Link href="/saas" prefetch={false} className="underline text-teal-600">Retour à mon espace</Link>
-    <h1 className="text-2xl font-bold">Mes expéditions</h1>
+    <h1 className="text-2xl font-bold">Mes expéditions</h1><PrintSummary/>
     <p>{shipments.length} expédition(s) affichée(s), maximum 100. Derniers statuts enregistrés. Actualisez la page pour consulter les mises à jour.</p>
     {shipments.length===0 && <p>Aucune expédition accessible.</p>}
     {shipments.map(shipment=><article key={shipment.trackingNumber} className="rounded border p-4 space-y-3">
